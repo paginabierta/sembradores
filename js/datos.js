@@ -4,6 +4,9 @@
   const K_AVANCE = 'sembradores-avance';
   const K_PERFIL = 'sembradores-perfil';
   const K_REMOTO = 'sembradores-remoto';
+  const K_CUADERNO = 'sembradores-cuaderno';
+  const K_REVISION = 'sembradores-revision';
+  const hoy = () => new Date().toLocaleDateString('es-CO');
   const memoria = {};
   const SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
 
@@ -113,9 +116,51 @@
           const ref = await base.collection('inscripciones').add(datos);
           p.idNube = ref.id; guardar(K_PERFIL, p);
         }
+        this.subirCuaderno();
         return { nube: true };
       } catch (e) { return { nube: false }; }
     },
-    borrarTodo() { guardar(K_AVANCE, {}); guardar(K_PERFIL, null); }
+    /* Mi cuaderno: compromisos de cada sesión y resúmenes de acreditación.
+       Se guarda en el celular y, si la persona está inscrita, en cuadernos/{idNube} para su parroquia. */
+    cuaderno() { const c = leer(K_CUADERNO) || {}; c.entradas = c.entradas || {}; c.acreditacion = c.acreditacion || {}; return c; },
+    entrada(k) { return this.cuaderno().entradas[k] || null; },
+    async guardarEntrada(k, texto) {
+      const c = this.cuaderno(); texto = String(texto || '').trim().slice(0, 4000);
+      if (texto) c.entradas[k] = { texto, fecha: hoy() }; else delete c.entradas[k];
+      guardar(K_CUADERNO, c);
+      return this.subirCuaderno();
+    },
+    async guardarAcreditacion(id, respuestas, entregar) {
+      const c = this.cuaderno(), previo = c.acreditacion[id] || {};
+      c.acreditacion[id] = { respuestas: respuestas.map(r => String(r || '').slice(0, 8000)), fecha: hoy(), entregado: entregar ? hoy() : (previo.entregado || '') };
+      guardar(K_CUADERNO, c);
+      return this.subirCuaderno();
+    },
+    async subirCuaderno() {
+      const p = this.perfil(); if (!p || !p.idNube) return false;
+      const base = await conectar(false); if (!base) return false;
+      const c = this.cuaderno();
+      try {
+        await base.collection('cuadernos').doc(p.idNube).set(
+          { nombre: p.nombre, parroquia: p.parroquia, entradas: c.entradas, acreditacion: c.acreditacion, actualizado: firebase.firestore.FieldValue.serverTimestamp() },
+          { mergeFields: ['nombre', 'parroquia', 'entradas', 'acreditacion', 'actualizado'] });
+        return true;
+      } catch (e) { return false; }
+    },
+    /* Notas del subcomité y ritos o acreditaciones registrados por la parroquia. */
+    revision() { return leer(K_REVISION) || { revision: {}, validacion: {} }; },
+    async traerRevision() {
+      const p = this.perfil(); if (!p || !p.idNube) return false;
+      const base = await conectar(false); if (!base) return false;
+      try {
+        const d = await base.collection('cuadernos').doc(p.idNube).get();
+        if (!d.exists) return false;
+        const x = d.data(), nuevo = { revision: x.revision || {}, validacion: x.validacion || {} };
+        const cambio = JSON.stringify(nuevo) !== JSON.stringify(this.revision());
+        guardar(K_REVISION, nuevo);
+        return cambio;
+      } catch (e) { return false; }
+    },
+    borrarTodo() { guardar(K_AVANCE, {}); guardar(K_PERFIL, null); guardar(K_CUADERNO, null); guardar(K_REVISION, null); }
   };
 })();

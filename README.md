@@ -23,6 +23,23 @@ Plataforma web de formación de la Diócesis de Socorro y San Gil. Funciona en c
 3. En *Settings → Pages*, escoge la rama `main` y la carpeta `/ (root)`.
 4. Queda en `https://paginabierta.github.io/sembradores/`.
 
+## La Escuela de Jesús (estructura oficial)
+
+Sembradores sigue el manual diocesano «Escuela Parroquial de Formación en Discipulado Misionero» (Delegación de Ministerios Laicales):
+
+| Etapa | Participante | Duración | Rito |
+|---|---|---|---|
+| Inicial kerigmática (`js/contenido/escuela-de-jesus.js`, 18 sesiones) | Aspirante | 5 meses | Entrega del signo de la Cruz |
+| Básica (`js/contenido/etapa-basica.js`, 6 bloques) | Catecúmeno | 18 meses | Una entrega por bloque |
+| Específica (las escuelas de Ministerios y Sectores) | Fiel cristiano | 1 año | Petición, escrutinio, retiro, recepción y envío |
+| Superior | Ministro | Diplomados | Instituto Diocesano |
+
+- **Mi cuaderno:** cada sesión tiene un espacio para el compromiso. Se guarda en el celular y, si la persona está inscrita, en la colección `cuadernos` (mismo id de su inscripción).
+- **Acreditación:** al final de cada etapa, resumen de mínimo 400 palabras (unas dos páginas a mano) con preguntas guía.
+- **Panel:** pestañas «Cuadernos y ritos» (notas del subcomité, ritos celebrados, etapas acreditadas) y «Encuentros mensuales» (asistencia y planilla en CSV para la Delegación).
+- **Roles:** administrador, Delegación de Ministerios Laicales (toda la diócesis), párroco, subcomité de formación y secretaría parroquial (solo su parroquia).
+- Cada vez que cambies `firestore.rules`, cópialo en Firebase › Firestore › Reglas y publica.
+
 ## Panel de administración (admin.html)
 
 Entra en `https://paginabierta.github.io/sembradores/admin.html` (también hay un enlace «Ingreso del equipo» al pie de la página).

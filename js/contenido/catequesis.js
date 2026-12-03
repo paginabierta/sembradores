@@ -71,5 +71,6 @@ SEM.escuelas.push({
       }
     ]
   },
-  proximos: ['Módulo 2: Catequesis de primera comunión, paso a paso', 'Módulo 3: Catequesis de confirmación', 'Módulo 4: Catequesis con adultos']
+  temarioOficial: 'Temario diocesano de la etapa específica para catequistas (13 bloques, un año). El módulo de arriba es una primera entrada; los bloques se irán abriendo a medida que la Delegación de Catequesis los prepare.',
+  proximos: ['Bloque 1: Nociones fundamentales de catequesis', 'Bloque 2: Nociones fundamentales de metodología catequística', 'Bloque 3: Iniciación cristiana', 'Bloque 4: Historia de la catequesis', 'Bloque 5: Introducción a los sacramentos', 'Bloque 6: Nociones fundamentales de psicología', 'Bloque 7: Introducción al profetismo', 'Bloque 8: Introducción al discipulado', 'Bloque 9: Espiritualidad del catequista', 'Bloque 10: Introducción a los Padres de la Iglesia', 'Bloque 11: Introducción a la doctrina social de la Iglesia', 'Bloque 12: La catequesis en el proceso diocesano (despertar religioso, iniciación de niños, jóvenes y adultos, catequesis presacramental y permanente)', 'Bloque 13: Documentos de la Iglesia sobre la catequesis (Catechesi Tradendae, Directorio para la Catequesis, Catecismo de la Iglesia Católica)']
 });

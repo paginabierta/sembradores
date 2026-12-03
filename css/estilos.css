@@ -166,3 +166,22 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;
 .recurso audio{width:100%}
 .recurso img{width:100%;height:auto;border-radius:10px}
 .recurso.enlace{flex-direction:row;align-items:center;gap:12px;text-decoration:none;color:var(--ink);min-height:64px}
+
+/* Etapas, ritos y cuaderno */
+.pasos .etapa-dato{font-size:14px;font-weight:700;color:var(--oro-claro)}
+.pasos .etapa-rito{font-size:14px;color:#BFB29C}
+.rito{display:flex;gap:10px;align-items:start;margin-top:14px;padding:12px 16px;border-radius:14px;background:var(--trigo);font-size:16px}
+.rito .cruz{font-size:18px;color:var(--arcilla-osc);line-height:1.4}
+.rito .hecho{color:var(--arcilla-osc);font-weight:700}
+.lista li>div.pendiente{color:var(--tenue)}
+.lista .pendiente .bola{background:transparent;border:1.5px dashed var(--linea);color:var(--tenue)}
+.etapa-caja dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:8px 0 0}
+.etapa-caja dt{font-size:14px;color:var(--tenue);padding-top:2px}
+.etapa-caja dd{margin:0;font-weight:700}
+.cuaderno{display:flex;flex-direction:column;gap:10px;border-top:2px dashed var(--linea);padding-top:20px}
+.cuaderno textarea{width:100%;background:var(--bg);background-image:repeating-linear-gradient(transparent 0 31px,var(--linea) 31px 32px);line-height:32px;padding-top:4px}
+.revision{background:var(--cielo);border-radius:14px;padding:14px 16px}
+.revision b{display:block;font-size:14px;margin-bottom:4px}
+.entrada{border-top:1px solid var(--linea);padding:14px 0;display:flex;flex-direction:column;gap:8px}
+.entrada:first-of-type{border-top:none}
+@media print{.cuaderno textarea{border:1px solid #999;min-height:140px;background:#fff}.revision{background:#fff;border:1px solid #999}}

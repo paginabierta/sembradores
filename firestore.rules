@@ -11,7 +11,14 @@ service cloud.firestore {
     function esAdmin() {
       return verificado() && (correo() in ['herwin1840@gmail.com'] || (tieneRol() && miRol().rol == 'admin'));
     }
-    function esDeParroquia() { return tieneRol() && miRol().rol in ['parroco', 'tutor']; }
+    // Delegación de Ministerios Laicales: ve toda la diócesis.
+    function esDiocesano() { return esAdmin() || (tieneRol() && miRol().rol == 'delegacion'); }
+    // Equipo parroquial: párroco, subcomité de formación, secretaría (y tutor, rol anterior).
+    function esDeParroquia(p) { return tieneRol() && miRol().rol in ['parroco', 'subcomite', 'secretaria', 'tutor'] && miRol().parroquia == p; }
+    function acompana(p) { return tieneRol() && miRol().rol in ['parroco', 'subcomite', 'tutor'] && miRol().parroquia == p; }
+    function valida(p) { return esDiocesano() || (tieneRol() && miRol().rol == 'parroco' && miRol().parroquia == p); }
+    function inscripcion(id) { return get(/databases/$(database)/documents/inscripciones/$(id)).data; }
+    function cambia() { return request.resource.data.diff(resource.data).affectedKeys(); }
 
     // Contenido y ajustes: los lee todo el mundo, solo los administradores los cambian.
     match /config/{doc}   { allow read: if true; allow write: if esAdmin(); }
@@ -24,14 +31,39 @@ service cloud.firestore {
     }
 
     // Inscripciones: cualquiera se inscribe; cada celular solo puede actualizar su avance;
-    // los párrocos y tutores leen las de su parroquia; los administradores, todas.
+    // el equipo parroquial lee las de su parroquia; la Delegación y los administradores, todas.
     match /inscripciones/{id} {
       allow create: if request.resource.data.keys().hasOnly(['nombre','parroquia','municipio','rol','celular','fecha','avance','creado'])
                     && request.resource.data.nombre is string && request.resource.data.nombre.size() > 1 && request.resource.data.nombre.size() < 120
                     && request.resource.data.parroquia is string && request.resource.data.parroquia.size() < 120;
-      allow update: if esAdmin() || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['avance']);
-      allow read:   if esAdmin() || (esDeParroquia() && resource.data.parroquia == miRol().parroquia);
+      allow update: if esAdmin() || cambia().hasOnly(['avance']);
+      allow read:   if esDiocesano() || esDeParroquia(resource.data.parroquia);
       allow delete: if esAdmin();
+    }
+
+    // Mi cuaderno: compromisos y resúmenes de acreditación de cada inscrito (mismo id de la inscripción).
+    // El participante escribe sus entradas; el subcomité deja notas (revision);
+    // el párroco o la Delegación registran ritos y acreditaciones (validacion).
+    // Un documento se puede abrir con su id (solo lo conoce el celular del participante) para ver las notas.
+    match /cuadernos/{id} {
+      allow get: if true;
+      allow list: if esDiocesano() || esDeParroquia(resource.data.parroquia);
+      allow create: if exists(/databases/$(database)/documents/inscripciones/$(id))
+                    && request.resource.data.parroquia == inscripcion(id).parroquia
+                    && (request.resource.data.keys().hasOnly(['nombre','parroquia','entradas','acreditacion','actualizado'])
+                        || (request.resource.data.keys().hasOnly(['nombre','parroquia','validacion']) && valida(request.resource.data.parroquia)));
+      allow update: if request.resource.data.parroquia == resource.data.parroquia && (
+                       cambia().hasOnly(['entradas','acreditacion','actualizado','nombre'])
+                    || (cambia().hasOnly(['revision']) && (esDiocesano() || acompana(resource.data.parroquia)))
+                    || (cambia().hasOnly(['validacion']) && valida(resource.data.parroquia)));
+      allow delete: if esAdmin();
+    }
+
+    // Encuentros mensuales (tutorías) con su lista de asistencia.
+    match /encuentros/{id} {
+      allow read: if esDiocesano() || esDeParroquia(resource.data.parroquia);
+      allow create: if esDiocesano() || esDeParroquia(request.resource.data.parroquia);
+      allow update, delete: if esDiocesano() || esDeParroquia(resource.data.parroquia);
     }
   }
 }

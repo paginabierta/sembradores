@@ -12,6 +12,7 @@
   const totalE = e => plano(e).length;
   const hechaE = (e, m, n) => DATOS.hechaK(clave(e.id, m, n));
   const hechasE = e => plano(e).filter(x => hechaE(e, x.m, x.n)).length;
+  const numero = (l, i) => { const m = String(l.titulo || '').match(/^Sesi[oó]n (\d+)/); return m ? m[1] : /^Introducci/i.test(l.titulo || '') ? 'i' : i + 1; };
   const urlSegura = u => /^(https?:\/\/|recursos\/|\.\/)/i.test(String(u || '').trim()) ? String(u).trim() : '';
   function recursos(l) {
     const R = (l.recursos || []).filter(r => urlSegura(r.url));
@@ -26,12 +27,23 @@
   }
   const colores = { trigo: 'var(--trigo)', barro: 'var(--barro)', cafetal: 'var(--cafetal)', cielo: 'var(--cielo)', oro: 'var(--oro-claro)' };
   const GRUPOS = ['Escuela de Jesús', 'Fundamentos', 'Ministerios', 'Sectores'];
+  /* Las etapas oficiales de la Escuela Parroquial de Formación en Discipulado Misionero. */
   const PASOS = [
-    { n: 1, t: 'Kerigma', d: 'El encuentro con Jesucristo. Abierto a todos, sin requisitos.', c: '#E07A5C', ir: 'escuela-kerigma' },
-    { n: 2, t: 'La fe de la Iglesia', d: 'Credo, sacramentos, vida en Cristo y oración, en sencillo.', c: '#C99A2E', ir: 'escuela-fe' },
-    { n: 3, t: 'Tu escuela', d: 'Te preparas para tu servicio, con el aval de tu párroco. Termina en el envío.', c: '#9FB58A', ir: 'escuelas' },
-    { n: 4, t: 'Formación permanente', d: 'Para agentes enviados y presbíteros: renovarse y cuidarse.', c: '#C4D2E0', ir: 'escuela-clero' }
+    { n: 1, t: 'Etapa inicial kerigmática', p: 'Aspirante', dur: '5 meses', d: 'El encuentro con Jesucristo en 18 sesiones. Abierta a todos, sin requisitos.', rito: 'Entrega del signo de la Cruz', c: '#E07A5C', ir: 'escuela-kerigma' },
+    { n: 2, t: 'Etapa básica', p: 'Catecúmeno', dur: '18 meses', d: 'Itinerario de fe en seis bloques: hijo de Dios, la Escritura, discípulo, apóstol, oración y Credo.', rito: 'Una entrega al final de cada bloque', c: '#C99A2E', ir: 'escuela-fe' },
+    { n: 3, t: 'Etapa específica', p: 'Fiel cristiano', dur: '1 año', d: 'La escuela de tu servicio: catequesis, liturgia, familia, escucha… con práctica en tu parroquia.', rito: 'Petición del ministerio, escrutinio, retiro, recepción del ministerio y envío', c: '#9FB58A', ir: 'escuelas' },
+    { n: 4, t: 'Formación superior', p: 'Ministro', dur: 'Diplomados', d: 'Diplomados presenciales en el Instituto Diocesano y formación permanente de agentes y presbíteros.', rito: '', c: '#C4D2E0', ir: 'escuela-clero' }
   ];
+  const etapa = e => PASOS[(e && e.paso ? e.paso : 3) - 1] || PASOS[2];
+  const ACRED_ESPECIFICA = {
+    texto: 'Al terminar la etapa escribe un resumen de mínimo dos páginas sobre la experiencia que viviste y lo que recibiste. Tu párroco y el subcomité de formación lo leen y lo presentan a la Delegación de Ministerios Laicales.',
+    preguntas: ['¿Qué aprendí en esta etapa para mi servicio?', '¿Cómo viví la práctica pastoral en mi parroquia?', '¿Qué ministerio siento que Dios me pide y por qué?']
+  };
+  const acreditacionDe = e => e.acreditacion || (e.paso === 3 ? ACRED_ESPECIFICA : null);
+  const ritoFinalDe = e => e.ritoFinal || (e.paso === 3 ? PASOS[2].rito : '');
+  const REV = () => DATOS.revision();
+  const MIN_PALABRAS = 400;
+  const palabras = s => (String(s || '').trim().match(/\S+/g) || []).length;
 
   const icono = {
     radio: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="8" width="18" height="12" rx="2"/><path d="M7 8l10-5"/><circle cx="15" cy="14" r="3"/><path d="M6 12h3M6 15h3"/></svg>',
@@ -86,10 +98,11 @@
     return `<div class="camino">
       <div class="fila" style="justify-content:space-between;align-items:end">
         <div style="display:flex;flex-direction:column;gap:8px;max-width:36em"><span class="eyebrow">El camino · Escuela de Jesús</span>
-        <h2>Nadie hace un curso suelto: todos caminan por la misma vereda.</h2></div>
-        <a href="#mi-camino" style="color:var(--oro-claro);font-weight:700">¿En qué paso voy?</a>
+        <h2>Nadie hace un curso suelto: todos caminan por la misma vereda.</h2>
+        <p style="color:#D9CDB8">Es la Escuela Parroquial de Formación en Discipulado Misionero de la diócesis: unos tres años, a tu ritmo, con una sesión por semana, tu cuaderno y un encuentro al mes en tu parroquia o tu vereda.</p></div>
+        <a href="#mi-camino" style="color:var(--oro-claro);font-weight:700">¿En qué etapa voy?</a>
       </div>
-      <ol class="pasos">${PASOS.map(p => `<li><span class="num" style="background:${p.c}">${p.n}</span><h3>${p.t}</h3><p>${p.d}</p><a href="#${p.ir}">Ver</a></li>`).join('')}</ol>
+      <ol class="pasos">${PASOS.map(p => `<li><span class="num" style="background:${p.c}">${p.n}</span><h3>${p.t}</h3><span class="etapa-dato">${p.p} · ${p.dur}</span><p>${p.d}</p>${p.rito ? `<p class="etapa-rito">✝ ${p.rito}</p>` : ''}<a href="#${p.ir}">Ver</a></li>`).join('')}</ol>
     </div>`;
   }
 
@@ -116,9 +129,9 @@
       <div class="caja" style="flex:1 1 420px"><h2 style="font-size:28px;margin-bottom:10px">¿Cómo funciona?</h2>
         <ol style="margin:0;padding-left:22px;display:flex;flex-direction:column;gap:8px;color:var(--suave)">
           <li>Te inscribes con tu nombre y tu parroquia.</li>
-          <li>Empiezas por la Escuela de Jesús o, si ya la hiciste, por la escuela de tu servicio.</li>
-          <li>Cada semana: una lección, una práctica en tu casa o comunidad y una pregunta para el encuentro.</li>
-          <li>Al final, tu párroco te presenta para el rito de envío.</li>
+          <li>Cada semana estudias una sesión y escribes tu compromiso en «Mi cuaderno».</li>
+          <li>Una vez al mes te reúnes con tu grupo, el párroco y el subcomité de formación.</li>
+          <li>Al terminar cada etapa entregas un resumen y la comunidad celebra el rito: la Cruz, los Mandamientos, la Biblia… hasta el envío.</li>
         </ol></div>
       <div class="caja oscura" style="flex:1 1 320px;display:flex;flex-direction:column;gap:12px"><span class="eyebrow">Para párrocos</span>
         <h2 style="font-size:26px;color:#F6F1E7">Inscribe a tus agentes y acompaña su camino</h2>
@@ -147,29 +160,46 @@
     return `<section class="cabecera" style="background:${colores[e.color]}"><div class="wrap">
       <div style="display:flex;flex-direction:column;gap:10px;max-width:42em">
         <nav class="migas" aria-label="Ruta"><a href="#escuelas">Escuelas</a> › ${esc(e.nombre)}</nav>
-        <span class="eyebrow" style="color:var(--arcilla-osc)">${esc(e.grupo)} · Paso ${e.paso} del camino</span>
+        <span class="eyebrow" style="color:var(--arcilla-osc)">${esc(e.grupo)} · ${esc(etapa(e).t)}</span>
         <h1>${esc(e.nombre)}</h1><p>${esc(e.descripcion || e.texto)}</p>
       </div>
       <div class="avance"><span class="nota">Tu avance</span>
         <div class="barra"><i style="width:${total ? Math.round(hechas / total * 100) : 0}%"></i></div>
-        <b>${hechas} de ${total} lecciones · ${MOD(e).length} ${MOD(e).length === 1 ? 'módulo' : 'módulos'}</b>
+        <b>${hechas} de ${total} sesiones</b>
         ${sig ? `<a class="btn peq" href="#${ruta(e.id, sig.m, sig.n)}">${hechas ? (hechas === total ? 'Repasar' : 'Seguir') : 'Empezar'}</a>` : ''}</div>
     </div></section>
     <div class="wrap cols">
       <main>
-        ${MOD(e).map((mo, mi) => `<div class="caja"><span class="eyebrow">Módulo ${mi + 1}</span><h2 style="font-size:28px;margin:4px 0 14px">${esc(mo.titulo)}</h2>
+        ${MOD(e).map((mo, mi) => {
+          const vr = REV().validacion['rito-' + e.id + '-m' + (mi + 1)];
+          return `<div class="caja"><h2 style="font-size:28px;margin:0 0 14px">${esc(mo.titulo)}</h2>
           ${mo.descripcion ? `<p style="color:var(--suave);margin-bottom:10px">${esc(mo.descripcion)}</p>` : ''}
           <ol class="lista">${mo.lecciones.map((l, i) => {
-            const h = hechaE(e, mi + 1, i + 1);
-            return `<li><a href="#${ruta(e.id, mi + 1, i + 1)}"><span class="bola ${h ? 'hecha' : ''}">${h ? '✓' : i + 1}</span><span><b>${esc(l.titulo)}</b><br><span class="nota">${esc(l.cita)}${(l.recursos || []).length ? ' · ' + l.recursos.length + ' recurso' + (l.recursos.length > 1 ? 's' : '') : ''}</span></span></a></li>`;
-          }).join('')}</ol></div>`).join('')}
+            const h = hechaE(e, mi + 1, i + 1), cu = DATOS.entrada(clave(e.id, mi + 1, i + 1));
+            return `<li><a href="#${ruta(e.id, mi + 1, i + 1)}"><span class="bola ${h ? 'hecha' : ''}">${h ? '✓' : numero(l, i)}</span><span><b>${esc(l.titulo)}</b><br><span class="nota">${esc(l.cita)}${(l.recursos || []).length ? ' · ' + l.recursos.length + ' recurso' + (l.recursos.length > 1 ? 's' : '') : ''}${cu ? ' · compromiso escrito' : ''}</span></span></a></li>`;
+          }).join('')}${(mo.pendientes || []).map(p => `<li><div class="pendiente"><span class="bola">·</span><span>${esc(p)}<br><span class="nota">En preparación</span></span></div></li>`).join('')}</ol>
+          ${!mo.lecciones.length && !(mo.pendientes || []).length ? '<p class="nota">El temario de este bloque está en preparación.</p>' : ''}
+          ${mo.rito ? `<div class="rito"><span class="cruz" aria-hidden="true">✝</span><span>Al terminar: <b>${esc(mo.rito)}</b>${vr ? ` · <span class="hecho">celebrada el ${esc(vr)}</span>` : ', en la misa con tu comunidad'}</span></div>` : ''}
+          </div>`;
+        }).join('')}
+        ${e.temarioOficial ? `<div class="caja"><p style="color:var(--suave)">${esc(e.temarioOficial)}</p></div>` : ''}
         ${e.proximos && e.proximos.length ? `<div class="caja"><h2 style="font-size:22px;margin-bottom:10px">En preparación</h2><ul style="margin:0;padding-left:20px;color:var(--suave)">${e.proximos.map(p => `<li>${esc(p)}</li>`).join('')}</ul><p class="nota" style="margin-top:10px">Se abren a medida que el equipo de la escuela los prepara.</p></div>` : ''}
       </main>
       <aside>
-        <div class="caja"><h2 style="font-size:20px;margin-bottom:6px">¿Para quién?</h2><p style="color:var(--suave)">${esc(e.para)}</p>
+        <div class="caja etapa-caja"><span class="eyebrow">${esc(etapa(e).t)}</span>
+          <dl><dt>Te llamas</dt><dd>${esc(e.participante || etapa(e).p)}</dd><dt>Duración</dt><dd>${esc(e.duracion || etapa(e).dur)}</dd><dt>Para</dt><dd>${esc(e.para)}</dd></dl>
+          ${e.objetivo ? `<p style="color:var(--suave);margin-top:8px">${esc(e.objetivo)}</p>` : ''}
           ${e.requisito ? `<p class="nota" style="margin-top:8px">${esc(e.requisito)}</p>` : ''}</div>
+        ${acreditacionDe(e) ? (() => {
+          const a = DATOS.cuaderno().acreditacion[e.id], ok = REV().validacion['acred-' + e.id];
+          return `<div class="caja"><h2 style="font-size:20px;margin-bottom:6px">Para acreditar la etapa</h2>
+          <p style="color:var(--suave);font-size:16px">Un resumen de mínimo dos páginas sobre lo que viviste, con preguntas que te guían.</p>
+          <p class="nota" style="margin:8px 0">${ok ? '✓ Etapa acreditada el ' + esc(ok) : a && a.entregado ? 'Entregado el ' + esc(a.entregado) + '. Tu parroquia lo está revisando.' : a ? 'Tienes un borrador guardado.' : 'Escríbelo cuando termines las sesiones.'}</p>
+          <a class="btn peq linea" href="#acreditacion-${esc(e.id)}">${a ? 'Abrir mi resumen' : 'Escribir mi resumen'}</a></div>`;
+        })() : ''}
+        ${ritoFinalDe(e) ? `<div class="caja"><h2 style="font-size:20px;margin-bottom:6px">Rito al terminar la etapa</h2><p style="color:var(--suave)">✝ ${esc(ritoFinalDe(e))}</p>${REV().validacion['rito-' + e.id] ? `<p class="nota" style="margin-top:6px">✓ Celebrado el ${esc(REV().validacion['rito-' + e.id])}</p>` : ''}</div>` : ''}
         ${e.fuentes && e.fuentes.length ? `<div class="caja"><h2 style="font-size:20px;margin-bottom:6px">Documentos de base</h2><ul style="margin:0;padding-left:20px;color:var(--suave);font-size:16px">${e.fuentes.map(f => `<li>${esc(f)}</li>`).join('')}</ul></div>` : ''}
-        <div class="caja oscura"><span class="eyebrow">Encuentro de zona</span><p style="margin-top:6px;color:#D9CDB8">Pregunta en tu parroquia la fecha del encuentro mensual de esta escuela.</p></div>
+        <div class="caja oscura"><span class="eyebrow">Encuentro mensual</span><p style="margin-top:6px;color:#D9CDB8">Una vez al mes te reúnes con tu grupo, el párroco y el subcomité de formación, en el centro parroquial o en tu vereda. Lleva tu cuaderno. Pregunta la fecha en tu parroquia.</p><a href="#cuaderno" style="color:var(--oro-claro);font-weight:700;display:inline-block;margin-top:8px">Ver mi cuaderno</a></div>
       </aside>
     </div>`;
   }
@@ -181,7 +211,7 @@
     const h = hechaE(e, m, n);
     return `<div class="wrap cols">
       <main><article class="caja leccion" id="ficha">
-        <nav class="migas no-print" aria-label="Ruta"><a href="#escuela-${e.id}">${esc(e.nombre)}</a> › Módulo ${m} › Lección ${n} de ${mo.lecciones.length}</nav>
+        <nav class="migas no-print" aria-label="Ruta"><a href="#escuela-${e.id}">${esc(e.nombre)}</a> › ${esc(mo.titulo)} › ${n} de ${mo.lecciones.length}</nav>
         <div><span class="eyebrow">${esc(e.nombre)} · ${esc(mo.titulo)}</span><h1>${esc(l.titulo)}</h1><p class="nota" style="margin-top:6px">${esc(l.cita)} · unos 25 minutos</p></div>
         <div class="reproductor"><button class="play" type="button" id="leer" aria-label="Escuchar la lección en voz alta">${icono.play}</button>
           <div style="flex:1 1 200px;display:flex;flex-direction:column;gap:4px"><b>Escuchar la lección</b><small id="estadoVoz">El celular te la lee en voz alta. También puedes leerla tranquilo.</small></div></div>
@@ -193,39 +223,112 @@
         ${l.palabra ? `<div class="palabra"><b>La Palabra · ${esc(l.cita)}</b>${esc(l.palabra)}</div>` : ''}
         ${(l.contenido || []).length ? `<section class="texto"><h2>Para comprender</h2><div style="margin-top:8px">${l.contenido.map(p => `<p>${esc(p)}</p>`).join('')}</div></section>` : ''}
         ${recursos(l)}
-        <div class="dos"><div><h3>Práctica de la semana</h3><p>${esc(l.practica)}</p></div><div><h3>Para llevar al encuentro</h3><p>${esc(l.pregunta)}</p></div></div>
+        <div class="dos"><div><h3>Compromiso de la semana</h3><p>${esc(l.practica)}</p></div><div><h3>Para llevar al encuentro</h3><p>${esc(l.pregunta)}</p></div></div>
         ${l.oracion ? `<div class="oracion"><b style="font-style:normal;display:block;margin-bottom:4px">Oración y envío</b>${esc(l.oracion)}</div>` : ''}
+        ${cuadernoLeccion(clave(e.id, m, n))}
         <div class="pie-leccion">
           ${ant ? `<a href="#${ruta(e.id, ant.m, ant.n)}" style="font-weight:700">‹ Anterior</a>` : `<a href="#escuela-${e.id}" style="font-weight:700">‹ La escuela</a>`}
           <div class="fila">
-            <button class="btn ${h ? 'linea' : ''}" type="button" id="marcar">${h ? '✓ Lección hecha' : 'Ya hice la práctica'}</button>
-            ${sig ? `<a class="btn oscuro" href="#${ruta(e.id, sig.m, sig.n)}">${sig.m !== m ? 'Módulo ' + sig.m + ' ›' : 'Lección ' + sig.n + ' ›'}</a>` : `<a class="btn oscuro" href="#escuela-${e.id}">Terminar la escuela</a>`}
+            <button class="btn ${h ? 'linea' : ''}" type="button" id="marcar">${h ? '✓ Sesión hecha' : 'Ya hice el compromiso'}</button>
+            ${sig ? `<a class="btn oscuro" href="#${ruta(e.id, sig.m, sig.n)}">Siguiente ›</a>` : `<a class="btn oscuro" href="${acreditacionDe(e) ? '#acreditacion-' + e.id : '#escuela-' + e.id}">${acreditacionDe(e) ? 'Escribir mi resumen' : 'Terminar'}</a>`}
           </div>
         </div>
       </article></main>
-      <aside><div class="caja"><span class="eyebrow">Módulo ${m}</span><h2 style="font-size:20px;margin-bottom:6px">${esc(mo.titulo)}</h2>
-        <ol class="lista">${mo.lecciones.map((x, i) => { const hh = hechaE(e, m, i + 1); return `<li><a href="#${ruta(e.id, m, i + 1)}" ${i + 1 === n ? 'aria-current="page"' : ''}><span class="bola ${hh ? 'hecha' : ''}">${hh ? '✓' : i + 1}</span><span style="${i + 1 === n ? 'font-weight:700' : ''}">${esc(x.titulo)}</span></a></li>`; }).join('')}</ol></div></aside>
+      <aside><div class="caja"><h2 style="font-size:20px;margin-bottom:6px">${esc(mo.titulo)}</h2>
+        <ol class="lista">${mo.lecciones.map((x, i) => { const hh = hechaE(e, m, i + 1); return `<li><a href="#${ruta(e.id, m, i + 1)}" ${i + 1 === n ? 'aria-current="page"' : ''}><span class="bola ${hh ? 'hecha' : ''}">${hh ? '✓' : numero(x, i)}</span><span style="${i + 1 === n ? 'font-weight:700' : ''}">${esc(x.titulo)}</span></a></li>`; }).join('')}</ol></div></aside>
     </div>`;
   }
 
   function textoWhatsApp(e, l, m, n) {
-    return `*${C.nombre || 'Sembradores'} · ${e.nombre} · Lección ${n}*\n*${l.titulo}* (${l.cita})\n\n${l.ambientacion}\n\n*Práctica de la semana:* ${l.practica}\n\n*Para el encuentro:* ${l.pregunta}\n\n${location.href.split('#')[0]}#${ruta(e.id, m, n)}`;
+    return `*${C.nombre || 'Sembradores'} · ${e.nombre}*\n*${l.titulo}* (${l.cita})\n\n${l.ambientacion}\n\n*Compromiso de la semana:* ${l.practica}\n\n*Para el encuentro:* ${l.pregunta}\n\n${location.href.split('#')[0]}#${ruta(e.id, m, n)}`;
+  }
+
+  /* ---------- Mi cuaderno ---------- */
+  function cuadernoLeccion(k) {
+    const en = DATOS.entrada(k), nota = REV().revision[k], p = DATOS.perfil();
+    return `<section class="cuaderno" id="cuaderno-leccion">
+      <h2>Mi cuaderno</h2>
+      <p class="nota">Escribe el compromiso que asumes esta semana y, después, cómo te fue. ${p && p.idNube ? 'Lo leen tu párroco y el subcomité de formación de tu parroquia.' : 'Se guarda en este celular. <a href="#inscripcion">Inscríbete</a> para que tu parroquia pueda acompañarte.'}</p>
+      <textarea id="cuadernoTexto" rows="5" aria-label="Mi compromiso de esta sesión" placeholder="Mi compromiso esta semana es…">${esc(en ? en.texto : '')}</textarea>
+      <div class="fila no-print" style="align-items:center"><button class="btn peq oscuro" type="button" id="guardarCuaderno">Guardar en mi cuaderno</button><span class="nota" id="cuadernoEstado" role="status">${en ? 'Guardado el ' + esc(en.fecha) : ''}</span></div>
+      ${nota ? `<div class="revision"><b>Nota del subcomité${nota.por ? ' · ' + esc(nota.por) : ''}</b>${esc(nota.nota)}</div>` : ''}
+    </section>`;
+  }
+
+  function tituloClave(k) {
+    const m = k.match(/^([a-z0-9]+)-(?:m(\d+)-)?(\d+)$/); if (!m) return null;
+    const e = porId(m[1]); if (!e) return null;
+    const mo = MOD(e)[(m[2] ? +m[2] : 1) - 1], l = mo && mo.lecciones[+m[3] - 1];
+    return l ? { e, mo, l, ruta: ruta(e.id, m[2] ? +m[2] : 1, +m[3]) } : null;
+  }
+
+  function vistaCuaderno() {
+    const c = DATOS.cuaderno(), R = REV(), p = DATOS.perfil();
+    const claves = Object.keys(c.entradas);
+    const porEscuela = {};
+    claves.forEach(k => { const x = tituloClave(k); if (x) (porEscuela[x.e.id] = porEscuela[x.e.id] || []).push(Object.assign({ k }, x)); });
+    const orden = E.filter(e => porEscuela[e.id]);
+    const acred = Object.keys(c.acreditacion).filter(id => porId(id));
+    return `<section class="band"><div class="wrap" style="display:flex;flex-direction:column;gap:22px">
+      <div class="fila" style="justify-content:space-between;align-items:end"><div><span class="eyebrow">Mi cuaderno</span><h2>Mis compromisos</h2>
+        <p class="sub" style="margin-bottom:0">Lo que escribes en cada sesión. Llévalo al encuentro mensual${p && p.idNube ? '; tu parroquia también lo ve aquí.' : '.'}</p></div>
+        <div class="fila no-print">${p && p.idNube ? '<button class="btn peq linea" type="button" id="traerNotas">Ver notas de mi parroquia</button>' : '<a class="btn peq" href="#inscripcion">Inscribirme</a>'}<button class="btn peq oscuro" type="button" id="imprimir">Imprimir mi cuaderno</button></div></div>
+      <span class="nota" id="notasEstado" role="status"></span>
+      ${orden.length ? orden.map(e => `<div class="caja"><span class="eyebrow">${esc(etapa(e).t)}</span><h2 style="font-size:26px;margin-bottom:10px">${esc(e.nombre)}</h2>
+        ${porEscuela[e.id].map(x => { const en = c.entradas[x.k], nota = R.revision[x.k]; return `<article class="entrada"><div class="fila" style="justify-content:space-between"><a href="#${x.ruta}"><b>${esc(x.l.titulo)}</b></a><span class="nota">${esc(en.fecha)}</span></div><p style="white-space:pre-line">${esc(en.texto)}</p>${nota ? `<div class="revision"><b>Nota del subcomité</b>${esc(nota.nota)}</div>` : ''}</article>`; }).join('')}</div>`).join('')
+        : `<div class="caja"><p style="color:var(--suave)">Todavía no has escrito en tu cuaderno. Al final de cada sesión hay un espacio para tu compromiso.</p><a class="btn peq" style="margin-top:12px" href="#escuela-kerigma">Ir a la etapa inicial</a></div>`}
+      ${acred.length ? `<div class="caja"><h2 style="font-size:24px;margin-bottom:10px">Mis resúmenes de etapa</h2><ul class="lista">${acred.map(id => { const a = c.acreditacion[id], ok = R.validacion['acred-' + id]; return `<li><a href="#acreditacion-${esc(id)}"><span class="bola ${ok ? 'hecha' : ''}">${ok ? '✓' : '·'}</span><span><b>${esc(porId(id).nombre)}</b><br><span class="nota">${ok ? 'Acreditada el ' + esc(ok) : a.entregado ? 'Entregado el ' + esc(a.entregado) : 'Borrador'}</span></span></a></li>`; }).join('')}</ul></div>` : ''}
+    </div></section>`;
+  }
+
+  function vistaAcreditacion(id) {
+    const e = porId(id), A = e && acreditacionDe(e); if (!A) return noExiste();
+    const a = DATOS.cuaderno().acreditacion[id] || {}, ok = REV().validacion['acred-' + id], p = DATOS.perfil();
+    const resp = a.respuestas || [];
+    const total = resp.reduce((s, r) => s + palabras(r), 0);
+    return `<div class="wrap cols"><main><div class="caja leccion" id="ficha">
+      <nav class="migas no-print" aria-label="Ruta"><a href="#escuela-${esc(id)}">${esc(e.nombre)}</a> › Resumen de la etapa</nav>
+      <div><span class="eyebrow">Para acreditar la etapa</span><h1>Mi resumen</h1><p style="color:var(--suave);margin-top:8px">${esc(A.texto)}</p></div>
+      ${ok ? `<p class="ok">✓ Tu etapa quedó acreditada el ${esc(ok)}.</p>` : a.entregado ? `<p class="ok">Lo entregaste el ${esc(a.entregado)}. Puedes seguir mejorándolo hasta que tu parroquia lo revise.</p>` : ''}
+      <form id="formAcred" novalidate style="max-width:none">
+        ${A.preguntas.map((q, i) => `<label>${i + 1}. ${esc(q)}<textarea name="r${i}" rows="6" data-cuenta>${esc(resp[i] || '')}</textarea></label>`).join('')}
+        <p class="nota" id="cuenta" role="status">${total} palabras escritas. Dos páginas a mano son unas ${MIN_PALABRAS} palabras.</p>
+        <div class="fila no-print"><button class="btn linea" type="submit" name="modo" value="borrador">Guardar borrador</button><button class="btn" type="submit" name="modo" value="entregar">Entregar a mi parroquia</button><button class="btn oscuro" type="button" id="imprimir">Imprimir</button></div>
+        <div id="msgAcred" role="status"></div>
+      </form>
+      ${p && p.idNube ? '' : '<p class="nota">Para entregarlo a tu parroquia desde aquí, primero <a href="#inscripcion">inscríbete</a>. También puedes imprimirlo y entregarlo en papel.</p>'}
+    </div></main>
+    <aside><div class="caja"><h2 style="font-size:20px;margin-bottom:6px">Consejos</h2><ul style="margin:0;padding-left:20px;color:var(--suave);display:flex;flex-direction:column;gap:6px;font-size:16px">
+      <li>Escribe desde tu experiencia, con tus palabras. No hay respuestas buenas o malas.</li>
+      <li>Vuelve a tu cuaderno: ahí están tus compromisos de cada semana.</li>
+      <li>Puedes escribir un poco cada día y guardar el borrador.</li>
+      <li>Si se te facilita más, escríbelo a mano y entrégalo en el encuentro.</li></ul></div></aside></div>`;
   }
 
   function miCamino() {
-    const p = DATOS.perfil();
+    const p = DATOS.perfil(), R = REV();
     const empezadas = E.filter(e => hechasE(e) > 0);
+    const conAvance = PASOS.filter(s => E.some(e => e.paso === s.n && hechasE(e) > 0));
+    const actual = conAvance.length ? conAvance[conAvance.length - 1] : PASOS[0];
+    const ritos = [];
+    E.forEach(e => {
+      MOD(e).forEach((mo, mi) => { const f = R.validacion['rito-' + e.id + '-m' + (mi + 1)]; if (f && mo.rito) ritos.push([mo.rito, f]); });
+      if (R.validacion['rito-' + e.id] && ritoFinalDe(e)) ritos.push([ritoFinalDe(e), R.validacion['rito-' + e.id]]);
+      if (R.validacion['acred-' + e.id]) ritos.push(['Acreditación: ' + e.nombre, R.validacion['acred-' + e.id]]);
+    });
     return `<section class="band"><div class="wrap" style="display:flex;flex-direction:column;gap:22px">
       <div><span class="eyebrow">Mi camino</span><h2>${p ? 'Hola, ' + esc(p.nombre.split(' ')[0]) : 'Tu camino de formación'}</h2>
-      <p class="sub" style="margin-bottom:0">${p ? esc(p.parroquia) + ' · ' + esc(p.rol) : 'Inscríbete para que tu párroco sepa en qué paso vas.'}</p></div>
+      <p class="sub" style="margin-bottom:0">${p ? esc(p.parroquia) + ' · ' + esc(p.rol) + ' · ' : ''}En la Escuela eres <b>${esc(actual.p)}</b> (${esc(actual.t.toLowerCase())}).</p></div>
       ${p ? '' : '<a class="btn" style="align-self:start" href="#inscripcion">Inscribirme</a>'}
       <div class="caja"><ol class="lista">${PASOS.map(s => {
-        const rutas = s.n === 1 ? ['kerigma'] : s.n === 2 ? ['fe'] : s.n === 4 ? ['clero'] : E.filter(e => e.paso === 3).map(e => e.id);
+        const rutas = s.n === 3 ? E.filter(e => e.paso === 3).map(e => e.id) : E.filter(e => e.paso === s.n).map(e => e.id);
         const hechas = rutas.reduce((a, id) => a + (porId(id) ? hechasE(porId(id)) : 0), 0);
-        return `<li><a href="#${s.ir}"><span class="bola ${hechas ? 'hecha' : ''}" style="${hechas ? '' : 'background:' + s.c + ';color:#2B2118'}">${s.n}</span><span><b>${s.t}</b><br><span class="nota">${hechas ? hechas + ' lecciones hechas' : 'Sin empezar'}</span></span></a></li>`;
+        return `<li><a href="#${s.ir}"><span class="bola ${hechas ? 'hecha' : ''}" style="${hechas ? '' : 'background:' + s.c + ';color:#2B2118'}">${s.n}</span><span><b>${s.t}</b> · ${s.p}<br><span class="nota">${hechas ? hechas + ' sesiones hechas' : 'Sin empezar'}</span></span></a></li>`;
       }).join('')}</ol></div>
+      ${ritos.length ? `<div class="caja"><h2 style="font-size:24px;margin-bottom:10px">Ritos y acreditaciones</h2><ul class="lista">${ritos.map(([t, f]) => `<li><div><span class="bola hecha">✝</span><span><b>${esc(t)}</b><br><span class="nota">${esc(f)}</span></span></div></li>`).join('')}</ul></div>` : ''}
+      <div class="fila"><a class="btn oscuro" href="#cuaderno">Abrir mi cuaderno</a></div>
       ${empezadas.length ? `<h2 style="font-size:26px">Escuelas que llevas</h2><div class="sobres">${empezadas.map(sobre).join('')}</div>` : ''}
-      <p class="nota">Tu avance se guarda en este dispositivo. <button type="button" id="borrar" style="font:inherit;background:none;border:none;color:var(--arcilla);text-decoration:underline;cursor:pointer;min-height:44px">Borrar mis datos de este dispositivo</button></p>
+      <p class="nota">Tu avance y tu cuaderno se guardan en este dispositivo${p && p.idNube ? ' y en tu parroquia' : ''}. <button type="button" id="borrar" style="font:inherit;background:none;border:none;color:var(--arcilla);text-decoration:underline;cursor:pointer;min-height:44px">Borrar mis datos de este dispositivo</button></p>
     </div></section>`;
   }
 
@@ -249,41 +352,59 @@
         </form></div>
       <div class="caja" style="flex:1 1 300px"><h2 style="font-size:22px;margin-bottom:8px">Antes de inscribirte</h2>
         <ul style="margin:0;padding-left:20px;color:var(--suave);display:flex;flex-direction:column;gap:6px">
-          <li>La Escuela de Jesús es para todos, sin requisitos.</li>
-          <li>Para entrar a una escuela del paso 3, tu párroco firma una carta de aval.</li>
-          <li>Si ya hiciste la Escuela de Jesús en tu parroquia, díselo a tu párroco: no tienes que repetirla.</li>
+          <li>La etapa inicial es para todos, sin requisitos: basta con pedirlo con sinceridad.</li>
+          <li>Te comprometes a estudiar una sesión por semana, escribir tu cuaderno y asistir al encuentro mensual.</li>
+          <li>Para la etapa específica (la escuela de tu servicio), tu párroco firma una carta de aval.</li>
+          <li>Si ya hiciste etapas de la Escuela en tu parroquia, díselo a tu párroco: no tienes que repetirlas.</li>
+          <li>La inscripción no tiene costo.</li>
         </ul></div>
     </div></section>`;
   }
 
   function parrocos() {
+    const fila = (s, r) => `<tr><td><b>${s.t}</b><br><span class="nota">${s.p} · ${s.dur}</span></td><td>${r}</td></tr>`;
     return `<section class="band"><div class="wrap" style="display:flex;flex-direction:column;gap:22px">
-      <div><span class="eyebrow">Para párrocos</span><h2>Cómo usar Sembradores en tu parroquia</h2>
-      <p class="sub">La plataforma no reemplaza tu acompañamiento: lo apoya. Tú conoces a tu gente y sabes quién está listo.</p></div>
+      <div><span class="eyebrow">Para párrocos</span><h2>La Escuela de Jesús en tu parroquia</h2>
+      <p class="sub">Sembradores es la versión digital de la Escuela Parroquial de Formación en Discipulado Misionero de la diócesis: formación abierta y a distancia, con acompañamiento en la base. No reemplaza tu acompañamiento: lo apoya.</p></div>
       <div class="grid">
-        <div class="tarjeta"><h3>1. Convoca</h3><p>Anuncia en la misa y por WhatsApp. Invita a tus agentes y a quien quiera empezar por la Escuela de Jesús.</p></div>
-        <div class="tarjeta"><h3>2. Inscribe</h3><p>Cada persona se inscribe desde su celular. A quien no tenga celular, inscríbelo desde el despacho y entrégale las fichas impresas.</p></div>
-        <div class="tarjeta"><h3>3. Acompaña</h3><p>Reúne al grupo una vez al mes para el encuentro: compartir la práctica, orar y resolver dudas.</p></div>
-        <div class="tarjeta"><h3>4. Envía</h3><p>Al terminar una escuela, celebra el rito de envío en la misa dominical y presenta a la comunidad su nuevo servidor.</p></div>
+        <div class="tarjeta"><h3>1. Convoca e inscribe</h3><p>Anuncia la Escuela en la misa y por WhatsApp. Cada persona se inscribe desde su celular; a quien no tenga, la secretaría la inscribe en el despacho y le entrega las fichas impresas.</p></div>
+        <div class="tarjeta"><h3>2. Una sesión por semana</h3><p>Cada quien estudia en su casa, sola o en familia, y escribe su compromiso en «Mi cuaderno». También puede oír la sesión por la emisora.</p></div>
+        <div class="tarjeta"><h3>3. Encuentro mensual</h3><p>Una vez al mes, en el centro parroquial, la vereda o el sector: compartir los compromisos, orar, resolver dudas y evaluar. El subcomité lleva la asistencia desde el panel.</p></div>
+        <div class="tarjeta"><h3>4. Acredita y celebra</h3><p>Al final de cada etapa, cada participante entrega su resumen. Tú celebras los ritos con la comunidad y los registras en el panel.</p></div>
       </div>
-      ${C.whatsappCoordinacion ? `<div class="caja"><h2 style="font-size:22px;margin-bottom:6px">Coordinación</h2><p style="color:var(--suave)">Escríbenos por WhatsApp al ${esc(C.whatsappCoordinacion)}. <a href="https://wa.me/${esc(String(C.whatsappCoordinacion).replace(/\D/g, ''))}" target="_blank" rel="noopener">Abrir WhatsApp</a></p></div>` : ''}
-      <div class="caja" id="carta"><h2 style="font-size:24px;margin-bottom:10px">Carta de aval del párroco</h2>
-        <p style="color:var(--suave);margin-bottom:12px">Para entrar a una escuela del paso 3. Cópiala, complétala y entrégala al tutor de zona.</p>
-        <div style="background:var(--bg);border:1px dashed var(--linea);border-radius:14px;padding:18px;white-space:pre-line" id="textoCarta">${esc(cartaAval())}</div>
-        <div class="fila" style="margin-top:12px"><button class="btn peq oscuro" type="button" id="copiarCarta">Copiar la carta</button><span class="nota" id="copiado" role="status"></span></div></div>
-      <div class="caja"><h2 style="font-size:24px;margin-bottom:10px">Rito sencillo de envío</h2>
-        <ol style="margin:0;padding-left:22px;color:var(--suave);display:flex;flex-direction:column;gap:6px">
-          <li>Después de la homilía, el párroco llama por su nombre a quienes terminaron la escuela.</li>
-          <li>Les pregunta ante la comunidad si quieren servir con fidelidad y humildad. Responden: «Sí, quiero».</li>
-          <li>El párroco ora sobre ellos y bendice el signo de su servicio (Biblia, cruz, leccionario, según el caso).</li>
+      <div class="caja"><h2 style="font-size:24px;margin-bottom:10px">Quién hace qué</h2>
+        <div class="grid">
+          <div><h3 style="font-size:18px">Párroco</h3><p style="color:var(--suave);font-size:16px">Dirige la Escuela en la parroquia, invita y discierne quién está listo, acompaña la vida espiritual de los participantes y los presenta al Obispo para el ministerio.</p></div>
+          <div><h3 style="font-size:18px">Subcomité de formación</h3><p style="color:var(--suave);font-size:16px">Prepara con el párroco los encuentros mensuales, lleva la asistencia de las etapas inicial y básica, y lee y comenta los cuadernos.</p></div>
+          <div><h3 style="font-size:18px">Secretaría parroquial</h3><p style="color:var(--suave);font-size:16px">Inscribe a quienes no tienen celular, entrega las fichas impresas y envía a la Delegación las planillas de asistencia.</p></div>
+          <div><h3 style="font-size:18px">Delegación de Ministerios Laicales</h3><p style="color:var(--suave);font-size:16px">Prepara el material de las etapas inicial y básica, forma a los subcomités, lleva el registro diocesano y recibe los resúmenes de acreditación.</p></div>
+        </div>
+        <p class="nota" style="margin-top:12px">Cada uno entra con su correo al <a href="admin.html">panel del equipo</a>. La coordinación diocesana les da el acceso.</p></div>
+      <div class="caja"><h2 style="font-size:24px;margin-bottom:10px">Los ritos de cada etapa</h2>
+        <div class="tabla-caja" style="border:none"><table><tbody>
+          ${fila(PASOS[0], 'Entrega del signo de la Cruz')}
+          ${fila(PASOS[1], 'Al terminar cada bloque: entrega de los Mandamientos, de la Biblia, de las Bienaventuranzas, del Rosario misionero, de la Oración (el Padre nuestro) y del Símbolo (el Credo)')}
+          ${fila(PASOS[2], 'Petición del ministerio, escrutinio, retiro, celebración de la recepción del ministerio y envío')}
+          ${fila(PASOS[3], 'Diplomados presenciales en el Instituto Diocesano para ministros laicos')}
+        </tbody></table></div>
+        <h3 style="font-size:18px;margin-top:16px">Esquema sencillo para las entregas</h3>
+        <ol style="margin:6px 0 0;padding-left:22px;color:var(--suave);display:flex;flex-direction:column;gap:6px">
+          <li>Después de la homilía, el párroco llama por su nombre a quienes terminaron la etapa o el bloque.</li>
+          <li>Les pregunta ante la comunidad si quieren seguir el camino de Jesús. Responden: «Sí, quiero».</li>
+          <li>El párroco bendice el signo (la cruz, la Biblia, el rosario…) y lo entrega a cada uno con una palabra breve, por ejemplo: «Recibe la Palabra de Dios: escúchala, vívela y anúnciala».</li>
           <li>La comunidad los acoge con un aplauso y los encomienda en la oración de los fieles.</li>
         </ol>
-        <p class="nota" style="margin-top:10px">Usa el Bendicional para la bendición correspondiente a cada ministerio.</p></div>
+        <p class="nota" style="margin-top:10px">Usa el Bendicional para la bendición de cada signo. Para la recepción de los ministerios se siguen las indicaciones del Obispo y de la Delegación.</p></div>
+      ${C.whatsappCoordinacion ? `<div class="caja"><h2 style="font-size:22px;margin-bottom:6px">Coordinación</h2><p style="color:var(--suave)">Escríbenos por WhatsApp al ${esc(C.whatsappCoordinacion)}. <a href="https://wa.me/${esc(String(C.whatsappCoordinacion).replace(/\D/g, ''))}" target="_blank" rel="noopener">Abrir WhatsApp</a></p></div>` : ''}
+      <div class="caja" id="carta"><h2 style="font-size:24px;margin-bottom:10px">Carta de aval del párroco</h2>
+        <p style="color:var(--suave);margin-bottom:12px">Para entrar a la etapa específica. Cópiala, complétala y entrégala al subcomité de formación.</p>
+        <div style="background:var(--bg);border:1px dashed var(--linea);border-radius:14px;padding:18px;white-space:pre-line" id="textoCarta">${esc(cartaAval())}</div>
+        <div class="fila" style="margin-top:12px"><button class="btn peq oscuro" type="button" id="copiarCarta">Copiar la carta</button><span class="nota" id="copiado" role="status"></span></div></div>
     </div></section>`;
   }
 
   function cartaAval() {
-    return `[Municipio], [fecha]\n\nSeñores\nCoordinación de Sembradores\n${C.diocesis || 'Diócesis de Socorro y San Gil'}\n\nYo, Pbro. [nombre del párroco], párroco de [parroquia], presento a [nombre del agente], quien sirve en nuestra comunidad como [servicio] y ya realizó la Escuela de Jesús.\n\nLo considero apto para iniciar la escuela de [nombre de la escuela] y me comprometo a acompañar su formación y su práctica en la parroquia.\n\nAtentamente,\n\n_______________________\nPbro. [nombre]\nPárroco`;
+    return `[Municipio], [fecha]\n\nSeñores\nDelegación de Ministerios Laicales\n${C.diocesis || 'Diócesis de Socorro y San Gil'}\n\nYo, Pbro. [nombre del párroco], párroco de [parroquia], presento a [nombre del agente], quien sirve en nuestra comunidad como [servicio] y ya realizó las etapas inicial y básica de la Escuela de Jesús.\n\nLo considero apto para iniciar la etapa específica en [nombre de la escuela] y me comprometo a acompañar su formación y su práctica en la parroquia.\n\nAtentamente,\n\n_______________________\nPbro. [nombre]\nPárroco`;
   }
 
   function noExiste() {
@@ -296,7 +417,7 @@
     const est = $('#estadoVoz'), b = $('#leer');
     if (!('speechSynthesis' in window)) { est.textContent = 'Este celular no tiene lectura en voz alta. Puedes leerla aquí.'; return; }
     if (hablando) { speechSynthesis.cancel(); hablando = false; b.innerHTML = icono.play; est.textContent = 'Lectura detenida.'; return; }
-    const t = [l.titulo, 'Para empezar. ' + l.ambientacion, 'La Palabra. ' + l.cita + '. ' + l.palabra, 'Para comprender. ' + (l.contenido || []).join(' '), 'Práctica de la semana. ' + l.practica, 'Para llevar al encuentro. ' + l.pregunta, 'Oración. ' + l.oracion].join('\n\n');
+    const t = [l.titulo, 'Para empezar. ' + l.ambientacion, 'La Palabra. ' + l.cita + '. ' + l.palabra, 'Para comprender. ' + (l.contenido || []).join(' '), 'Compromiso de la semana. ' + l.practica, 'Para llevar al encuentro. ' + l.pregunta, 'Oración. ' + l.oracion].join('\n\n');
     const u = new SpeechSynthesisUtterance(t);
     u.lang = 'es-CO'; u.rate = 0.95;
     const v = speechSynthesis.getVoices().find(x => /^es/i.test(x.lang)); if (v) u.voice = v;
@@ -318,10 +439,12 @@
     let html, m;
     if (h === 'inicio' || h === '') html = inicio();
     else if (h === 'escuelas') html = escuelas();
-    else if (h === 'camino') html = `<section class="band"><div class="wrap">${camino()}</div></section><section class="band" style="padding-top:0"><div class="wrap"><h2>Las rutas de la Escuela de Jesús</h2><p class="sub">Los pasos 1 y 2 son comunes a todos.</p><div class="sobres">${E.filter(e => e.grupo === 'Escuela de Jesús').map(sobre).join('')}</div></div></section>`;
+    else if (h === 'camino') html = `<section class="band"><div class="wrap">${camino()}</div></section><section class="band" style="padding-top:0"><div class="wrap"><h2>Las etapas comunes a todos</h2><p class="sub">Las etapas inicial y básica las hacen todos los que quieren servir. Después, cada quien sigue en la escuela de su servicio.</p><div class="sobres">${E.filter(e => e.grupo === 'Escuela de Jesús').map(sobre).join('')}</div></div></section>`;
     else if (h === 'mi-camino') html = miCamino();
     else if (h === 'inscripcion') html = inscripcion();
     else if (h === 'parrocos') html = parrocos();
+    else if (h === 'cuaderno') html = vistaCuaderno();
+    else if ((m = h.match(/^acreditacion-([a-z0-9]+)$/))) html = vistaAcreditacion(m[1]);
     else if ((m = h.match(/^escuela-([a-z0-9]+)$/))) html = escuela(m[1]);
     else if ((m = h.match(/^leccion-([a-z0-9]+)-(\d+)(?:-(\d+))?$/))) html = m[3] ? leccion(m[1], +m[2], +m[3]) : leccion(m[1], 1, +m[2]);
     else html = noExiste();
@@ -340,7 +463,36 @@
       const k = clave(e.id, mm, n);
       $('#leer').addEventListener('click', () => leerEnVoz(e, l));
       $('#marcar').addEventListener('click', () => { DATOS.hechaK(k) ? DATOS.desmarcarK(k) : DATOS.marcarK(k); mostrar(); });
-      $('#imprimir').addEventListener('click', () => { try { window.print(); } catch (err) { /* sin impresión */ } });
+      $('#guardarCuaderno').addEventListener('click', async () => {
+        const st = $('#cuadernoEstado'); st.textContent = 'Guardando…';
+        const nube = await DATOS.guardarEntrada(k, $('#cuadernoTexto').value);
+        if ($('#cuadernoTexto').value.trim() && !DATOS.hechaK(k)) { DATOS.marcarK(k); $('#marcar').textContent = '✓ Sesión hecha'; $('#marcar').classList.add('linea'); }
+        st.textContent = nube ? 'Guardado y enviado a tu parroquia.' : 'Guardado en este celular.';
+      });
+    }
+    const imp = $('#imprimir');
+    if (imp) imp.addEventListener('click', () => { try { window.print(); } catch (err) { /* sin impresión */ } });
+    const tn = $('#traerNotas');
+    if (tn) tn.addEventListener('click', async () => {
+      $('#notasEstado').textContent = 'Buscando…';
+      const c = await DATOS.traerRevision();
+      if (c) mostrar(); else $('#notasEstado').textContent = 'No hay notas nuevas.';
+    });
+    const fa = $('#formAcred');
+    if (fa && m) {
+      const id = m[1], A = acreditacionDe(porId(id));
+      const leerR = () => A.preguntas.map((_, i) => fa['r' + i].value);
+      fa.addEventListener('input', () => { $('#cuenta').textContent = leerR().reduce((s, r) => s + palabras(r), 0) + ' palabras escritas. Dos páginas a mano son unas ' + MIN_PALABRAS + ' palabras.'; });
+      fa.addEventListener('submit', async ev => {
+        ev.preventDefault();
+        const R = leerR(), n = R.reduce((s, r) => s + palabras(r), 0), entregar = ev.submitter && ev.submitter.value === 'entregar', msg = $('#msgAcred');
+        if (entregar && n < MIN_PALABRAS) { msg.innerHTML = `<p class="ok" style="background:var(--barro)">Llevas ${n} palabras. Para entregarlo escribe al menos ${MIN_PALABRAS}. Mientras tanto puedes guardar el borrador.</p>`; return; }
+        const p = DATOS.perfil();
+        if (entregar && !(p && p.idNube)) { msg.innerHTML = '<p class="ok" style="background:var(--barro)">Para entregarlo desde aquí, primero <a href="#inscripcion">inscríbete</a>. Tu texto ya quedó guardado.</p>'; await DATOS.guardarAcreditacion(id, R, false); return; }
+        msg.textContent = 'Guardando…';
+        const nube = await DATOS.guardarAcreditacion(id, R, entregar);
+        msg.innerHTML = `<p class="ok">${entregar ? (nube ? 'Entregado a tu parroquia. ¡Gracias por tu camino!' : 'Quedó marcado como entregado en este celular; se enviará cuando haya conexión.') : 'Borrador guardado.'}</p>`;
+      });
     }
     const f = $('#formInscripcion');
     if (f) f.addEventListener('submit', async ev => {
@@ -361,7 +513,11 @@
   }
 
   window.addEventListener('hashchange', mostrar);
-  DATOS.cargarRemoto().finally(() => { aviso(); mostrar(); });
+  DATOS.cargarRemoto().finally(() => {
+    aviso(); mostrar();
+    DATOS.traerRevision().then(c => { if (c && !document.activeElement.matches('textarea,input')) mostrar(); });
+    DATOS.subirCuaderno();
+  });
 
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) { /* sin modo sin conexión */ }
