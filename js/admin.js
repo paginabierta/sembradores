@@ -123,7 +123,7 @@
   const nombreEscuela = id => { const e = escuelasActuales().find(x => x.id === id); return e && e.nombre ? e.nombre : id; };
   function resumenAvance(av) {
     const por = {};
-    Object.keys(av || {}).forEach(k => { const id = k.replace(/-\d+$/, ''); por[id] = (por[id] || 0) + 1; });
+    Object.keys(av || {}).forEach(k => { const id = k.replace(/-(m\d+-)?\d+$/, ''); por[id] = (por[id] || 0) + 1; });
     return por;
   }
   const totalLecciones = av => Object.keys(av || {}).length;
@@ -195,9 +195,22 @@
     const lista = escuelasActuales();
     if (!seleccion) seleccion = lista[0] && lista[0].id;
     const actual = lista.find(e => e.id === seleccion);
-    if (actual && (!borrador || borrador.id !== actual.id)) borrador = JSON.parse(JSON.stringify(actual));
+    if (actual && (!borrador || borrador.id !== actual.id)) {
+      borrador = JSON.parse(JSON.stringify(actual));
+      if (!borrador.modulos || !borrador.modulos.length) borrador.modulos = borrador.modulo ? [borrador.modulo] : [{ titulo: 'Módulo 1', lecciones: [] }];
+      delete borrador.modulo;
+    }
     const grupos = GRUPOS.map(g => [g, lista.filter(e => e.grupo === g)]).concat([['Otras', lista.filter(e => !GRUPOS.includes(e.grupo))]]);
-    return `<div class="editor"><nav aria-label="Escuelas">
+    return `<details class="caja" style="margin-bottom:20px"><summary style="cursor:pointer;font-weight:700;min-height:32px">Cómo subir archivos (audios, PDF, imágenes)</summary>
+      <ol style="margin:12px 0 0;padding-left:22px;color:var(--suave);display:flex;flex-direction:column;gap:6px">
+        <li>En GitHub, abre el repositorio <b>sembradores</b> y entra a la carpeta <b>recursos</b>.</li>
+        <li>Toca <b>Add file › Upload files</b>, arrastra el archivo y toca <b>Commit changes</b>. Usa nombres cortos, sin espacios ni tildes (ej. <code>biblica-m1-l3.mp3</code>).</li>
+        <li>Aquí, en la lección, escribe en «Recursos» una línea así: <code>Audio de la lección | recursos/biblica-m1-l3.mp3</code></li>
+        <li>Guarda y publica. Los audios salen con reproductor, los PDF con botón para abrir y las imágenes se ven directamente.</li>
+      </ol>
+      <p class="nota" style="margin-top:10px">También sirven enlaces completos (https://…) de YouTube, Drive u otra página. Cada archivo en GitHub puede pesar hasta unos 100 MB; para audios, mejor MP3 de calidad media.</p>
+    </details>
+    <div class="editor"><nav aria-label="Escuelas">
       ${grupos.filter(g => g[1].length).map(([g, es]) => `<p class="nota" style="padding:8px 12px 2px;font-weight:700">${esc(g)}</p>${es.map(e => `<button type="button" data-escuela="${esc(e.id)}" aria-current="${e.id === seleccion}"><span>${esc(e.nombre || e.id)}</span><small>${e._origen === 'original' ? '' : e._origen}</small></button>`).join('')}`).join('')}
       <form id="formNueva" style="padding:12px;gap:8px;max-width:none" novalidate><label style="font-size:14px">Nueva escuela (identificador corto, sin espacios)<input name="id" placeholder="ej. misiones" pattern="[a-z0-9]+"></label><button class="btn chico" type="submit">Crear escuela</button></form>
     </nav><section>${borrador ? editorEscuela(borrador) : '<p class="nota">Escoge una escuela.</p>'}</section></div>`;
@@ -213,9 +226,10 @@
 
   function editorEscuela(e) {
     const origen = e._origen;
-    const L = (e.modulo && e.modulo.lecciones) || [];
+    const M = e.modulos || [];
+    const nLec = M.reduce((a, m) => a + m.lecciones.length, 0);
     return `<div class="caja" style="display:flex;flex-direction:column;gap:14px">
-      <div class="fila" style="justify-content:space-between;align-items:center"><div><span class="eyebrow">Escuela · ${esc(e.id)}</span><h2 style="font-size:28px">${esc(e.nombre || 'Sin nombre')}</h2></div>
+      <div class="fila" style="justify-content:space-between;align-items:center"><div><span class="eyebrow">Escuela · ${esc(e.id)}</span><h2 style="font-size:28px">${esc(e.nombre || 'Sin nombre')}</h2><span class="nota">${M.length} ${M.length === 1 ? 'módulo' : 'módulos'} · ${nLec} lecciones</span></div>
         <span class="etiqueta">${origen === 'original' ? 'Contenido original' : origen === 'editada' ? 'Editada en el panel' : origen === 'nueva' ? 'Creada en el panel' : 'Oculta en la plataforma'}</span></div>
       <div class="form">
         ${campo('Nombre', 'nombre', e.nombre)}
@@ -227,39 +241,48 @@
         ${campo('Para quién', 'para', e.para)}
         ${campo('Requisito', 'requisito', e.requisito)}
         ${campo('Documentos de base (uno por línea)', 'fuentes', (e.fuentes || []).join('\n'), 'area')}
-        ${campo('Próximos módulos (uno por línea)', 'proximos', (e.proximos || []).join('\n'), 'area')}
-        ${campo('Título del módulo', 'modulo.titulo', e.modulo && e.modulo.titulo, null, 'ancho')}
+        ${campo('En preparación (temas futuros, uno por línea)', 'proximos', (e.proximos || []).join('\n'), 'area')}
       </div></div>
-    <h2 style="font-size:24px">Lecciones (${L.length})</h2>
-    ${L.map((l, i) => `<details class="leccion-ed" ${i === abierta ? 'open' : ''} data-i="${i}"><summary><span class="bola" style="width:30px;height:30px;border-radius:50%;background:var(--linea);display:inline-flex;align-items:center;justify-content:center;font-size:14px">${i + 1}</span>${esc(l.titulo || 'Lección sin título')}<span class="nota" style="font-weight:400">${esc(l.cita || '')}</span></summary>
-      <div class="form">
-        ${campo('Título', 'L.' + i + '.titulo', l.titulo)}${campo('Cita bíblica (ej. Mt 13, 3)', 'L.' + i + '.cita', l.cita)}
-        ${campo('Para empezar (ambientación)', 'L.' + i + '.ambientacion', l.ambientacion, 'area', 'ancho')}
-        ${campo('La Palabra (resumen del pasaje)', 'L.' + i + '.palabra', l.palabra, 'area', 'ancho')}
-        ${campo('Para comprender (deja una línea en blanco entre párrafos)', 'L.' + i + '.contenido', (l.contenido || []).join('\n\n'), 'area', 'ancho')}
-        ${campo('Práctica de la semana', 'L.' + i + '.practica', l.practica, 'area')}${campo('Para llevar al encuentro', 'L.' + i + '.pregunta', l.pregunta, 'area')}
-        ${campo('Oración y envío', 'L.' + i + '.oracion', l.oracion, 'area', 'ancho')}
-        <div class="acciones ancho"><button class="btn chico linea" type="button" data-accion="subir" data-i="${i}" ${i ? '' : 'disabled'}>Subir</button><button class="btn chico linea" type="button" data-accion="bajar" data-i="${i}" ${i < L.length - 1 ? '' : 'disabled'}>Bajar</button><button class="btn chico peligro" type="button" data-accion="quitarLeccion" data-i="${i}">Quitar lección</button></div>
-      </div></details>`).join('')}
-    <div class="acciones"><button class="btn linea" type="button" data-accion="agregarLeccion">Agregar lección</button></div>
+    ${M.map((mo, m) => `<div class="caja modulo-ed" style="display:flex;flex-direction:column;gap:12px">
+      <div class="fila" style="justify-content:space-between;align-items:center"><span class="eyebrow">Módulo ${m + 1} · ${mo.lecciones.length} lecciones</span>
+        <div class="acciones"><button class="btn chico linea" type="button" data-accion="subirModulo" data-m="${m}" ${m ? '' : 'disabled'}>Subir módulo</button><button class="btn chico linea" type="button" data-accion="bajarModulo" data-m="${m}" ${m < M.length - 1 ? '' : 'disabled'}>Bajar módulo</button><button class="btn chico peligro" type="button" data-accion="quitarModulo" data-m="${m}">Quitar módulo</button></div></div>
+      <div class="form">${campo('Título del módulo', 'M.' + m + '.titulo', mo.titulo, null, 'ancho')}${campo('Descripción del módulo (opcional)', 'M.' + m + '.descripcion', mo.descripcion, 'area', 'ancho')}</div>
+      ${mo.lecciones.map((l, i) => `<details class="leccion-ed" ${(m + '-' + i) === abierta ? 'open' : ''}><summary><span style="width:30px;height:30px;border-radius:50%;background:var(--linea);display:inline-flex;align-items:center;justify-content:center;font-size:14px">${i + 1}</span>${esc(l.titulo || 'Lección sin título')}<span class="nota" style="font-weight:400">${esc(l.cita || '')}${(l.recursos || []).length ? ' · ' + l.recursos.length + ' recursos' : ''}</span></summary>
+        <div class="form">
+          ${campo('Título', 'L.' + m + '.' + i + '.titulo', l.titulo)}${campo('Cita bíblica (ej. Mt 13, 3)', 'L.' + m + '.' + i + '.cita', l.cita)}
+          ${campo('Para empezar (ambientación)', 'L.' + m + '.' + i + '.ambientacion', l.ambientacion, 'area', 'ancho')}
+          ${campo('La Palabra (resumen del pasaje)', 'L.' + m + '.' + i + '.palabra', l.palabra, 'area', 'ancho')}
+          ${campo('Para comprender (deja una línea en blanco entre párrafos)', 'L.' + m + '.' + i + '.contenido', (l.contenido || []).join('\n\n'), 'area', 'ancho')}
+          ${campo('Recursos: uno por línea, «Título | enlace» (ej. Audio | recursos/biblica-m1-l3.mp3)', 'L.' + m + '.' + i + '.recursos', (l.recursos || []).map(r => (r.titulo || '') + ' | ' + (r.url || '')).join('\n'), 'area', 'ancho')}
+          ${campo('Práctica de la semana', 'L.' + m + '.' + i + '.practica', l.practica, 'area')}${campo('Para llevar al encuentro', 'L.' + m + '.' + i + '.pregunta', l.pregunta, 'area')}
+          ${campo('Oración y envío', 'L.' + m + '.' + i + '.oracion', l.oracion, 'area', 'ancho')}
+          <div class="acciones ancho"><button class="btn chico linea" type="button" data-accion="subir" data-m="${m}" data-i="${i}" ${i ? '' : 'disabled'}>Subir</button><button class="btn chico linea" type="button" data-accion="bajar" data-m="${m}" data-i="${i}" ${i < mo.lecciones.length - 1 ? '' : 'disabled'}>Bajar</button>
+            ${M.length > 1 ? `<label style="flex-direction:row;align-items:center;gap:6px;font-size:14px">Mover al módulo<select data-mover="${m}-${i}" style="min-height:40px;padding:4px 8px;font-size:14px"><option value="">—</option>${M.map((x, k) => k === m ? '' : `<option value="${k}">${k + 1}. ${esc(x.titulo || '')}</option>`).join('')}</select></label>` : ''}
+            <button class="btn chico peligro" type="button" data-accion="quitarLeccion" data-m="${m}" data-i="${i}">Quitar lección</button></div>
+        </div></details>`).join('')}
+      <div class="acciones"><button class="btn chico linea" type="button" data-accion="agregarLeccion" data-m="${m}">Agregar lección a este módulo</button></div>
+    </div>`).join('')}
+    <div class="acciones"><button class="btn linea" type="button" data-accion="agregarModulo">Agregar módulo</button></div>
     <div class="caja acciones" style="justify-content:space-between;align-items:center">
       <div class="acciones"><button class="btn" type="button" data-accion="guardarEscuela">Guardar y publicar</button>
       ${origen === 'oculta' ? '<button class="btn linea" type="button" data-accion="mostrarEscuela">Volver a mostrar</button>' : '<button class="btn linea" type="button" data-accion="ocultarEscuela">Ocultar de la plataforma</button>'}</div>
       ${origen === 'editada' || origen === 'oculta' ? (BASE.some(b => b.id === e.id) ? '<button class="btn chico peligro" type="button" data-accion="restaurar">Volver al contenido original</button>' : '') : ''}
       ${origen === 'nueva' ? '<button class="btn chico peligro" type="button" data-accion="borrarEscuela">Borrar esta escuela</button>' : ''}
     </div>
-    <p class="nota">Los cambios se ven en la plataforma al recargarla. En los celulares que la tienen instalada, la próxima vez que abran con señal.</p>`;
+    <p class="nota">Nada se publica hasta que tocas «Guardar y publicar». Los cambios se ven en la plataforma al recargarla.</p>`;
   }
-  let abierta = -1;
+  let abierta = '';
 
   function leerEditor() {
     if (!borrador) return;
     document.querySelectorAll('[data-campo]').forEach(el => {
       const k = el.dataset.campo, v = el.value;
       if (k.startsWith('L.')) {
-        const [, i, f] = k.split('.'); const l = borrador.modulo.lecciones[+i];
-        l[f] = f === 'contenido' ? v.split(/\n\s*\n/).map(x => x.trim()).filter(Boolean) : v.trim();
-      } else if (k === 'modulo.titulo') { borrador.modulo = borrador.modulo || { lecciones: [] }; borrador.modulo.titulo = v.trim(); }
+        const [, m, i, f] = k.split('.'); const l = borrador.modulos[+m].lecciones[+i];
+        if (f === 'contenido') l.contenido = v.split(/\n\s*\n/).map(x => x.trim()).filter(Boolean);
+        else if (f === 'recursos') l.recursos = v.split('\n').map(x => x.trim()).filter(Boolean).map(x => { const p = x.split('|'); return p.length > 1 ? { titulo: p[0].trim(), url: p.slice(1).join('|').trim() } : { titulo: 'Recurso', url: x }; });
+        else l[f] = v.trim();
+      } else if (k.startsWith('M.')) { const [, m, f] = k.split('.'); borrador.modulos[+m][f] = v.trim(); }
       else if (k === 'fuentes' || k === 'proximos') borrador[k] = v.split('\n').map(x => x.trim()).filter(Boolean);
       else if (k === 'paso') borrador.paso = +v;
       else borrador[k] = v.trim();
@@ -325,7 +348,7 @@
   document.addEventListener('click', async ev => {
     const t = ev.target.closest('[data-accion],[data-pestana],[data-escuela]'); if (!t) return;
     if (t.dataset.pestana) { if (pestana === 'contenido' && borrador) leerEditor(); pestana = t.dataset.pestana; return pintarPanel(); }
-    if (t.dataset.escuela) { leerEditor(); seleccion = t.dataset.escuela; borrador = null; abierta = -1; return pintarPanel(); }
+    if (t.dataset.escuela) { leerEditor(); seleccion = t.dataset.escuela; borrador = null; abierta = ''; return pintarPanel(); }
     const a = t.dataset.accion;
     try {
       if (a === 'salir') { await auth.signOut(); rol = null; return; }
@@ -340,12 +363,17 @@
       if (a === 'recargar') { await cargarTodo(); return pintarPanel(); }
       if (a === 'csv') return descargarCSV();
       if (a === 'borrarInscrito') { if (!doble(t, a + t.dataset.id)) return; await db.collection('inscripciones').doc(t.dataset.id).delete(); inscritos = inscritos.filter(i => i.id !== t.dataset.id); pintarPanel(); return estado('Inscripción borrada.', 3000); }
-      if (['subir', 'bajar', 'quitarLeccion', 'agregarLeccion'].includes(a)) {
-        leerEditor(); const L = borrador.modulo.lecciones, i = +t.dataset.i;
-        if (a === 'subir') { [L[i - 1], L[i]] = [L[i], L[i - 1]]; abierta = i - 1; }
-        if (a === 'bajar') { [L[i + 1], L[i]] = [L[i], L[i + 1]]; abierta = i + 1; }
-        if (a === 'quitarLeccion') { if (!doble(t, a + i)) return; L.splice(i, 1); abierta = -1; }
-        if (a === 'agregarLeccion') { L.push({ titulo: 'Nueva lección', cita: '', ambientacion: '', palabra: '', contenido: [], practica: '', pregunta: '', oracion: '' }); abierta = L.length - 1; }
+      if (['subir', 'bajar', 'quitarLeccion', 'agregarLeccion', 'agregarModulo', 'quitarModulo', 'subirModulo', 'bajarModulo'].includes(a)) {
+        leerEditor(); const MM = borrador.modulos, m = +t.dataset.m, i = +t.dataset.i;
+        const L = MM[m] && MM[m].lecciones;
+        if (a === 'subir') { [L[i - 1], L[i]] = [L[i], L[i - 1]]; abierta = m + '-' + (i - 1); }
+        if (a === 'bajar') { [L[i + 1], L[i]] = [L[i], L[i + 1]]; abierta = m + '-' + (i + 1); }
+        if (a === 'quitarLeccion') { if (!doble(t, a + m + '-' + i)) return; L.splice(i, 1); abierta = ''; }
+        if (a === 'agregarLeccion') { L.push({ titulo: 'Nueva lección', cita: '', ambientacion: '', palabra: '', contenido: [], recursos: [], practica: '', pregunta: '', oracion: '' }); abierta = m + '-' + (L.length - 1); }
+        if (a === 'agregarModulo') { MM.push({ titulo: 'Módulo ' + (MM.length + 1), descripcion: '', lecciones: [] }); abierta = ''; }
+        if (a === 'quitarModulo') { if (!doble(t, a + m)) return; MM.splice(m, 1); abierta = ''; }
+        if (a === 'subirModulo') [MM[m - 1], MM[m]] = [MM[m], MM[m - 1]];
+        if (a === 'bajarModulo') [MM[m + 1], MM[m]] = [MM[m], MM[m + 1]];
         return pintarPanel();
       }
       if (a === 'guardarEscuela' || a === 'ocultarEscuela' || a === 'mostrarEscuela') {
@@ -371,6 +399,11 @@
   });
   document.addEventListener('change', ev => {
     if (ev.target.id === 'filtroParroquia') { filtroParroquia = ev.target.value; pintarPanel(); }
+    if (ev.target.dataset && ev.target.dataset.mover && ev.target.value !== '') {
+      leerEditor(); const [m, i] = ev.target.dataset.mover.split('-').map(Number), d = +ev.target.value;
+      const [l] = borrador.modulos[m].lecciones.splice(i, 1); borrador.modulos[d].lecciones.push(l);
+      abierta = d + '-' + (borrador.modulos[d].lecciones.length - 1); pintarPanel(); estado('Lección movida. Recuerda guardar.', 3000);
+    }
   });
 
   function enlazarFormularios() {
@@ -390,7 +423,7 @@
       if (!id) return estado('Escribe un identificador con letras y números, sin espacios.', 4000);
       if (escuelasActuales().some(e => e.id === id)) return estado('Ya existe una escuela con ese identificador.', 4000);
       leerEditor();
-      remotas[id] = { id, nombre: 'Nueva escuela', grupo: 'Ministerios', paso: 3, color: 'trigo', texto: '', descripcion: '', para: '', requisito: '', fuentes: [], proximos: [], modulo: { titulo: 'Módulo 1', lecciones: [] } };
+      remotas[id] = { id, nombre: 'Nueva escuela', grupo: 'Ministerios', paso: 3, color: 'trigo', texto: '', descripcion: '', para: '', requisito: '', fuentes: [], proximos: [], modulos: [{ titulo: 'Módulo 1', lecciones: [] }] };
       seleccion = id; borrador = null; pintarPanel(); estado('Escuela creada en borrador. Completa y toca «Guardar y publicar».', 5000);
     });
     const fa = $('#formAjustes');

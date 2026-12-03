@@ -56,6 +56,17 @@ Si al entrar con Google aparece un error de «acción no válida», activa tambi
 - Solo las cuentas con correo confirmado tienen acceso al panel.
 - La inscripción pide autorización de datos según la Ley 1581 de 2012.
 
+## Módulos, lecciones y archivos
+
+- **Módulos:** en el panel, *Escuelas y lecciones* › escoge la escuela › «Agregar módulo». Cada módulo tiene su título, una descripción opcional y sus lecciones. Se pueden subir, bajar o quitar, y una lección se puede mover de un módulo a otro.
+- **Lecciones:** «Agregar lección a este módulo», «Subir», «Bajar», «Quitar lección».
+- **Archivos (audios, PDF, imágenes):** se guardan en la carpeta `recursos/` de este repositorio.
+  1. En GitHub entra a `recursos` › *Add file › Upload files* › arrastra el archivo › *Commit changes*.
+  2. Usa nombres cortos, sin espacios ni tildes: `biblica-m1-l3.mp3`.
+  3. En el panel, en la lección, escribe en «Recursos» una línea por archivo: `Audio de la lección | recursos/biblica-m1-l3.mp3`.
+  4. Los audios se ven con reproductor, los PDF con botón para abrir, las imágenes directamente. También sirven enlaces completos (YouTube, Drive).
+- **Dónde queda cada cosa:** el contenido que editas en el panel, las inscripciones y el equipo están en Firestore (proyecto `sembradores-ssg`); los archivos, en `recursos/`; el contenido original, en `js/contenido/`.
+
 ## Cómo cambiar cosas sin programar
 
 - **Lo normal es usar el panel.** Lo que se edita en el panel reemplaza lo de los archivos.

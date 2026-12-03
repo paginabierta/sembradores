@@ -1,5 +1,5 @@
 /* Guarda la plataforma en el celular para abrirla sin señal. Cambia la versión al publicar cambios. */
-const VERSION = 'sembradores-v2';
+const VERSION = 'sembradores-v3';
 const ARCHIVOS = [
   './', 'index.html', 'css/estilos.css', 'manifest.json', 'img/icono.svg',
   'js/config.js', 'js/datos.js', 'js/app.js',

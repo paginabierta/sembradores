@@ -5,6 +5,25 @@
   const C = window.CONFIG || {};
   const E = window.SEM.escuelas;
   const porId = id => E.find(e => e.id === id);
+  const MOD = e => (e.modulos && e.modulos.length ? e.modulos : (e.modulo ? [e.modulo] : []));
+  const clave = (id, m, n) => m === 1 ? id + '-' + n : id + '-m' + m + '-' + n;
+  const ruta = (id, m, n) => m === 1 ? 'leccion-' + id + '-' + n : 'leccion-' + id + '-' + m + '-' + n;
+  const plano = e => MOD(e).flatMap((x, mi) => x.lecciones.map((l, i) => ({ m: mi + 1, n: i + 1, l, mod: x })));
+  const totalE = e => plano(e).length;
+  const hechaE = (e, m, n) => DATOS.hechaK(clave(e.id, m, n));
+  const hechasE = e => plano(e).filter(x => hechaE(e, x.m, x.n)).length;
+  const urlSegura = u => /^(https?:\/\/|recursos\/|\.\/)/i.test(String(u || '').trim()) ? String(u).trim() : '';
+  function recursos(l) {
+    const R = (l.recursos || []).filter(r => urlSegura(r.url));
+    if (!R.length) return '';
+    return `<section class="no-print"><h2>Recursos de la lección</h2><div class="recursos">${R.map(r => {
+      const u = urlSegura(r.url), t = esc(r.titulo || 'Recurso'), low = u.toLowerCase().split('?')[0];
+      if (/\.(mp3|m4a|ogg|wav|aac|opus)$/.test(low)) return `<div class="recurso"><b>${t}</b><audio controls preload="none" src="${esc(u)}"></audio><a class="nota" href="${esc(u)}" target="_blank" rel="noopener">Descargar el audio</a></div>`;
+      if (/\.(jpg|jpeg|png|webp|gif)$/.test(low)) return `<div class="recurso"><b>${t}</b><img src="${esc(u)}" alt="${t}" loading="lazy"></div>`;
+      const tipo = /\.pdf$/.test(low) ? 'PDF' : /youtu\.?be/.test(low) ? 'Video' : /\.(docx?|pptx?)$/.test(low) ? 'Documento' : 'Enlace';
+      return `<a class="recurso enlace" href="${esc(u)}" target="_blank" rel="noopener">${icono.ficha}<span><b>${t}</b><br><span class="nota">${tipo}</span></span></a>`;
+    }).join('')}</div></section>`;
+  }
   const colores = { trigo: 'var(--trigo)', barro: 'var(--barro)', cafetal: 'var(--cafetal)', cielo: 'var(--cielo)', oro: 'var(--oro-claro)' };
   const GRUPOS = ['Escuela de Jesús', 'Fundamentos', 'Ministerios', 'Sectores'];
   const PASOS = [
@@ -37,7 +56,7 @@
 
   /* ---------- Piezas ---------- */
   function sobre(e) {
-    const total = e.modulo.lecciones.length, hechas = DATOS.hechasDe(e.id, total);
+    const total = Math.max(1, totalE(e)), hechas = hechasE(e);
     const pct = Math.round(hechas / total * 100);
     return `<a class="sobre" href="#escuela-${e.id}">
       <div class="diente" style="background:${colores[e.color]}"></div>
@@ -46,7 +65,7 @@
       </div>
       <div class="cuerpo">
         <p>${esc(e.texto)}</p>
-        ${hechas ? `<div class="barra" aria-label="${pct}% del módulo"><i style="width:${pct}%"></i></div><span class="nota">${hechas} de ${total} lecciones</span>` : ''}
+        ${hechas ? `<div class="barra" aria-label="${pct}% de la escuela"><i style="width:${pct}%"></i></div><span class="nota">${hechas} de ${total} lecciones</span>` : ''}
         <span class="para">Para: ${esc(e.para)}</span>
       </div></a>`;
   }
@@ -123,9 +142,8 @@
 
   function escuela(id) {
     const e = porId(id); if (!e) return noExiste();
-    const L = e.modulo.lecciones, hechas = DATOS.hechasDe(e.id, L.length);
-    const sig = L.findIndex((_, i) => !DATOS.hecha(e.id, i + 1));
-    const siguiente = sig === -1 ? 1 : sig + 1;
+    const P = plano(e), total = P.length, hechas = hechasE(e);
+    const sig = P.find(x => !hechaE(e, x.m, x.n)) || P[0];
     return `<section class="cabecera" style="background:${colores[e.color]}"><div class="wrap">
       <div style="display:flex;flex-direction:column;gap:10px;max-width:42em">
         <nav class="migas" aria-label="Ruta"><a href="#escuelas">Escuelas</a> › ${esc(e.nombre)}</nav>
@@ -133,74 +151,77 @@
         <h1>${esc(e.nombre)}</h1><p>${esc(e.descripcion || e.texto)}</p>
       </div>
       <div class="avance"><span class="nota">Tu avance</span>
-        <div class="barra"><i style="width:${Math.round(hechas / L.length * 100)}%"></i></div>
-        <b>${hechas} de ${L.length} lecciones · Módulo 1</b>
-        <a class="btn peq" href="#leccion-${e.id}-${siguiente}">${hechas ? (hechas === L.length ? 'Repasar' : 'Seguir') : 'Empezar'}</a></div>
+        <div class="barra"><i style="width:${total ? Math.round(hechas / total * 100) : 0}%"></i></div>
+        <b>${hechas} de ${total} lecciones · ${MOD(e).length} ${MOD(e).length === 1 ? 'módulo' : 'módulos'}</b>
+        ${sig ? `<a class="btn peq" href="#${ruta(e.id, sig.m, sig.n)}">${hechas ? (hechas === total ? 'Repasar' : 'Seguir') : 'Empezar'}</a>` : ''}</div>
     </div></section>
     <div class="wrap cols">
       <main>
-        <div class="caja"><span class="eyebrow">Módulo 1</span><h2 style="font-size:28px;margin:4px 0 14px">${esc(e.modulo.titulo)}</h2>
-          <ol class="lista">${L.map((l, i) => {
-            const h = DATOS.hecha(e.id, i + 1);
-            return `<li><a href="#leccion-${e.id}-${i + 1}"><span class="bola ${h ? 'hecha' : ''}">${h ? '✓' : i + 1}</span><span><b>${esc(l.titulo)}</b><br><span class="nota">${esc(l.cita)}</span></span></a></li>`;
-          }).join('')}</ol></div>
-        ${e.proximos && e.proximos.length ? `<div class="caja"><h2 style="font-size:22px;margin-bottom:10px">Próximos módulos</h2><ul style="margin:0;padding-left:20px;color:var(--suave)">${e.proximos.map(p => `<li>${esc(p)}</li>`).join('')}</ul><p class="nota" style="margin-top:10px">Se abren a medida que el equipo de la escuela los prepara.</p></div>` : ''}
+        ${MOD(e).map((mo, mi) => `<div class="caja"><span class="eyebrow">Módulo ${mi + 1}</span><h2 style="font-size:28px;margin:4px 0 14px">${esc(mo.titulo)}</h2>
+          ${mo.descripcion ? `<p style="color:var(--suave);margin-bottom:10px">${esc(mo.descripcion)}</p>` : ''}
+          <ol class="lista">${mo.lecciones.map((l, i) => {
+            const h = hechaE(e, mi + 1, i + 1);
+            return `<li><a href="#${ruta(e.id, mi + 1, i + 1)}"><span class="bola ${h ? 'hecha' : ''}">${h ? '✓' : i + 1}</span><span><b>${esc(l.titulo)}</b><br><span class="nota">${esc(l.cita)}${(l.recursos || []).length ? ' · ' + l.recursos.length + ' recurso' + (l.recursos.length > 1 ? 's' : '') : ''}</span></span></a></li>`;
+          }).join('')}</ol></div>`).join('')}
+        ${e.proximos && e.proximos.length ? `<div class="caja"><h2 style="font-size:22px;margin-bottom:10px">En preparación</h2><ul style="margin:0;padding-left:20px;color:var(--suave)">${e.proximos.map(p => `<li>${esc(p)}</li>`).join('')}</ul><p class="nota" style="margin-top:10px">Se abren a medida que el equipo de la escuela los prepara.</p></div>` : ''}
       </main>
       <aside>
         <div class="caja"><h2 style="font-size:20px;margin-bottom:6px">¿Para quién?</h2><p style="color:var(--suave)">${esc(e.para)}</p>
           ${e.requisito ? `<p class="nota" style="margin-top:8px">${esc(e.requisito)}</p>` : ''}</div>
-        ${e.fuentes ? `<div class="caja"><h2 style="font-size:20px;margin-bottom:6px">Documentos de base</h2><ul style="margin:0;padding-left:20px;color:var(--suave);font-size:16px">${e.fuentes.map(f => `<li>${esc(f)}</li>`).join('')}</ul></div>` : ''}
+        ${e.fuentes && e.fuentes.length ? `<div class="caja"><h2 style="font-size:20px;margin-bottom:6px">Documentos de base</h2><ul style="margin:0;padding-left:20px;color:var(--suave);font-size:16px">${e.fuentes.map(f => `<li>${esc(f)}</li>`).join('')}</ul></div>` : ''}
         <div class="caja oscura"><span class="eyebrow">Encuentro de zona</span><p style="margin-top:6px;color:#D9CDB8">Pregunta en tu parroquia la fecha del encuentro mensual de esta escuela.</p></div>
       </aside>
     </div>`;
   }
 
-  function leccion(id, n) {
+  function leccion(id, m, n) {
     const e = porId(id); if (!e) return noExiste();
-    const L = e.modulo.lecciones, l = L[n - 1]; if (!l) return noExiste();
-    const h = DATOS.hecha(e.id, n);
+    const mo = MOD(e)[m - 1], l = mo && mo.lecciones[n - 1]; if (!l) return noExiste();
+    const P = plano(e), idx = P.findIndex(x => x.m === m && x.n === n), ant = P[idx - 1], sig = P[idx + 1];
+    const h = hechaE(e, m, n);
     return `<div class="wrap cols">
       <main><article class="caja leccion" id="ficha">
-        <nav class="migas no-print" aria-label="Ruta"><a href="#escuela-${e.id}">${esc(e.nombre)}</a> › Lección ${n} de ${L.length}</nav>
-        <div><span class="eyebrow">${esc(e.nombre)} · Lección ${n}</span><h1>${esc(l.titulo)}</h1><p class="nota" style="margin-top:6px">${esc(l.cita)} · unos 25 minutos</p></div>
+        <nav class="migas no-print" aria-label="Ruta"><a href="#escuela-${e.id}">${esc(e.nombre)}</a> › Módulo ${m} › Lección ${n} de ${mo.lecciones.length}</nav>
+        <div><span class="eyebrow">${esc(e.nombre)} · ${esc(mo.titulo)}</span><h1>${esc(l.titulo)}</h1><p class="nota" style="margin-top:6px">${esc(l.cita)} · unos 25 minutos</p></div>
         <div class="reproductor"><button class="play" type="button" id="leer" aria-label="Escuchar la lección en voz alta">${icono.play}</button>
           <div style="flex:1 1 200px;display:flex;flex-direction:column;gap:4px"><b>Escuchar la lección</b><small id="estadoVoz">El celular te la lee en voz alta. También puedes leerla tranquilo.</small></div></div>
         <div class="canales">
-          <a href="https://wa.me/?text=${encodeURIComponent(textoWhatsApp(e, l, n))}" target="_blank" rel="noopener">${icono.wa}Enviar por WhatsApp</a>
+          <a href="https://wa.me/?text=${encodeURIComponent(textoWhatsApp(e, l, m, n))}" target="_blank" rel="noopener">${icono.wa}Enviar por WhatsApp</a>
           <button type="button" id="imprimir">${icono.ficha}Imprimir la ficha</button>
         </div>
-        <section><h2>Para empezar</h2><p style="margin-top:6px">${esc(l.ambientacion)}</p></section>
-        <div class="palabra"><b>La Palabra · ${esc(l.cita)}</b>${esc(l.palabra)}</div>
-        <section class="texto"><h2>Para comprender</h2><div style="margin-top:8px">${l.contenido.map(p => `<p>${esc(p)}</p>`).join('')}</div></section>
+        ${l.ambientacion ? `<section><h2>Para empezar</h2><p style="margin-top:6px">${esc(l.ambientacion)}</p></section>` : ''}
+        ${l.palabra ? `<div class="palabra"><b>La Palabra · ${esc(l.cita)}</b>${esc(l.palabra)}</div>` : ''}
+        ${(l.contenido || []).length ? `<section class="texto"><h2>Para comprender</h2><div style="margin-top:8px">${l.contenido.map(p => `<p>${esc(p)}</p>`).join('')}</div></section>` : ''}
+        ${recursos(l)}
         <div class="dos"><div><h3>Práctica de la semana</h3><p>${esc(l.practica)}</p></div><div><h3>Para llevar al encuentro</h3><p>${esc(l.pregunta)}</p></div></div>
-        <div class="oracion"><b style="font-style:normal;display:block;margin-bottom:4px">Oración y envío</b>${esc(l.oracion)}</div>
+        ${l.oracion ? `<div class="oracion"><b style="font-style:normal;display:block;margin-bottom:4px">Oración y envío</b>${esc(l.oracion)}</div>` : ''}
         <div class="pie-leccion">
-          ${n > 1 ? `<a href="#leccion-${e.id}-${n - 1}" style="font-weight:700">‹ Lección ${n - 1}</a>` : `<a href="#escuela-${e.id}" style="font-weight:700">‹ La escuela</a>`}
+          ${ant ? `<a href="#${ruta(e.id, ant.m, ant.n)}" style="font-weight:700">‹ Anterior</a>` : `<a href="#escuela-${e.id}" style="font-weight:700">‹ La escuela</a>`}
           <div class="fila">
             <button class="btn ${h ? 'linea' : ''}" type="button" id="marcar">${h ? '✓ Lección hecha' : 'Ya hice la práctica'}</button>
-            ${n < L.length ? `<a class="btn oscuro" href="#leccion-${e.id}-${n + 1}">Lección ${n + 1} ›</a>` : `<a class="btn oscuro" href="#escuela-${e.id}">Terminar módulo</a>`}
+            ${sig ? `<a class="btn oscuro" href="#${ruta(e.id, sig.m, sig.n)}">${sig.m !== m ? 'Módulo ' + sig.m + ' ›' : 'Lección ' + sig.n + ' ›'}</a>` : `<a class="btn oscuro" href="#escuela-${e.id}">Terminar la escuela</a>`}
           </div>
         </div>
       </article></main>
-      <aside><div class="caja"><h2 style="font-size:20px;margin-bottom:6px">${esc(e.modulo.titulo)}</h2>
-        <ol class="lista">${L.map((x, i) => `<li><a href="#leccion-${e.id}-${i + 1}" ${i + 1 === n ? 'aria-current="page"' : ''}><span class="bola ${DATOS.hecha(e.id, i + 1) ? 'hecha' : ''}">${DATOS.hecha(e.id, i + 1) ? '✓' : i + 1}</span><span style="${i + 1 === n ? 'font-weight:700' : ''}">${esc(x.titulo)}</span></a></li>`).join('')}</ol></div></aside>
+      <aside><div class="caja"><span class="eyebrow">Módulo ${m}</span><h2 style="font-size:20px;margin-bottom:6px">${esc(mo.titulo)}</h2>
+        <ol class="lista">${mo.lecciones.map((x, i) => { const hh = hechaE(e, m, i + 1); return `<li><a href="#${ruta(e.id, m, i + 1)}" ${i + 1 === n ? 'aria-current="page"' : ''}><span class="bola ${hh ? 'hecha' : ''}">${hh ? '✓' : i + 1}</span><span style="${i + 1 === n ? 'font-weight:700' : ''}">${esc(x.titulo)}</span></a></li>`; }).join('')}</ol></div></aside>
     </div>`;
   }
 
-  function textoWhatsApp(e, l, n) {
-    return `*${C.nombre || 'Sembradores'} · ${e.nombre} · Lección ${n}*\n*${l.titulo}* (${l.cita})\n\n${l.ambientacion}\n\n*Práctica de la semana:* ${l.practica}\n\n*Para el encuentro:* ${l.pregunta}\n\n${location.href.split('#')[0]}#leccion-${e.id}-${n}`;
+  function textoWhatsApp(e, l, m, n) {
+    return `*${C.nombre || 'Sembradores'} · ${e.nombre} · Lección ${n}*\n*${l.titulo}* (${l.cita})\n\n${l.ambientacion}\n\n*Práctica de la semana:* ${l.practica}\n\n*Para el encuentro:* ${l.pregunta}\n\n${location.href.split('#')[0]}#${ruta(e.id, m, n)}`;
   }
 
   function miCamino() {
     const p = DATOS.perfil();
-    const empezadas = E.filter(e => DATOS.hechasDe(e.id, e.modulo.lecciones.length) > 0);
+    const empezadas = E.filter(e => hechasE(e) > 0);
     return `<section class="band"><div class="wrap" style="display:flex;flex-direction:column;gap:22px">
       <div><span class="eyebrow">Mi camino</span><h2>${p ? 'Hola, ' + esc(p.nombre.split(' ')[0]) : 'Tu camino de formación'}</h2>
       <p class="sub" style="margin-bottom:0">${p ? esc(p.parroquia) + ' · ' + esc(p.rol) : 'Inscríbete para que tu párroco sepa en qué paso vas.'}</p></div>
       ${p ? '' : '<a class="btn" style="align-self:start" href="#inscripcion">Inscribirme</a>'}
       <div class="caja"><ol class="lista">${PASOS.map(s => {
         const rutas = s.n === 1 ? ['kerigma'] : s.n === 2 ? ['fe'] : s.n === 4 ? ['clero'] : E.filter(e => e.paso === 3).map(e => e.id);
-        const hechas = rutas.reduce((a, id) => a + DATOS.hechasDe(id, porId(id).modulo.lecciones.length), 0);
+        const hechas = rutas.reduce((a, id) => a + (porId(id) ? hechasE(porId(id)) : 0), 0);
         return `<li><a href="#${s.ir}"><span class="bola ${hechas ? 'hecha' : ''}" style="${hechas ? '' : 'background:' + s.c + ';color:#2B2118'}">${s.n}</span><span><b>${s.t}</b><br><span class="nota">${hechas ? hechas + ' lecciones hechas' : 'Sin empezar'}</span></span></a></li>`;
       }).join('')}</ol></div>
       ${empezadas.length ? `<h2 style="font-size:26px">Escuelas que llevas</h2><div class="sobres">${empezadas.map(sobre).join('')}</div>` : ''}
@@ -275,7 +296,7 @@
     const est = $('#estadoVoz'), b = $('#leer');
     if (!('speechSynthesis' in window)) { est.textContent = 'Este celular no tiene lectura en voz alta. Puedes leerla aquí.'; return; }
     if (hablando) { speechSynthesis.cancel(); hablando = false; b.innerHTML = icono.play; est.textContent = 'Lectura detenida.'; return; }
-    const t = [l.titulo, 'Para empezar. ' + l.ambientacion, 'La Palabra. ' + l.cita + '. ' + l.palabra, 'Para comprender. ' + l.contenido.join(' '), 'Práctica de la semana. ' + l.practica, 'Para llevar al encuentro. ' + l.pregunta, 'Oración. ' + l.oracion].join('\n\n');
+    const t = [l.titulo, 'Para empezar. ' + l.ambientacion, 'La Palabra. ' + l.cita + '. ' + l.palabra, 'Para comprender. ' + (l.contenido || []).join(' '), 'Práctica de la semana. ' + l.practica, 'Para llevar al encuentro. ' + l.pregunta, 'Oración. ' + l.oracion].join('\n\n');
     const u = new SpeechSynthesisUtterance(t);
     u.lang = 'es-CO'; u.rate = 0.95;
     const v = speechSynthesis.getVoices().find(x => /^es/i.test(x.lang)); if (v) u.voice = v;
@@ -302,7 +323,7 @@
     else if (h === 'inscripcion') html = inscripcion();
     else if (h === 'parrocos') html = parrocos();
     else if ((m = h.match(/^escuela-([a-z0-9]+)$/))) html = escuela(m[1]);
-    else if ((m = h.match(/^leccion-([a-z0-9]+)-(\d+)$/))) html = leccion(m[1], +m[2]);
+    else if ((m = h.match(/^leccion-([a-z0-9]+)-(\d+)(?:-(\d+))?$/))) html = m[3] ? leccion(m[1], +m[2], +m[3]) : leccion(m[1], 1, +m[2]);
     else html = noExiste();
     $('#vista').innerHTML = html;
     document.querySelectorAll('.nav a').forEach(a => a.toggleAttribute('aria-current', a.getAttribute('href') === '#' + h));
@@ -313,10 +334,12 @@
   function enlazar(h, m) {
     document.querySelectorAll('[data-filtro]').forEach(b => b.addEventListener('click', () => { filtro = b.dataset.filtro; mostrar(); }));
     if (h.startsWith('leccion-') && m) {
-      const e = porId(m[1]), n = +m[2], l = e && e.modulo.lecciones[n - 1];
+      const e = porId(m[1]), mm = m[3] ? +m[2] : 1, n = m[3] ? +m[3] : +m[2];
+      const mo = e && MOD(e)[mm - 1], l = mo && mo.lecciones[n - 1];
       if (!l) return;
+      const k = clave(e.id, mm, n);
       $('#leer').addEventListener('click', () => leerEnVoz(e, l));
-      $('#marcar').addEventListener('click', () => { DATOS.hecha(e.id, n) ? DATOS.desmarcar(e.id, n) : DATOS.marcar(e.id, n); mostrar(); });
+      $('#marcar').addEventListener('click', () => { DATOS.hechaK(k) ? DATOS.desmarcarK(k) : DATOS.marcarK(k); mostrar(); });
       $('#imprimir').addEventListener('click', () => { try { window.print(); } catch (err) { /* sin impresión */ } });
     }
     const f = $('#formInscripcion');

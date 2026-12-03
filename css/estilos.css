@@ -159,3 +159,10 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;
   .palabra,.oracion,.dos>div{background:#fff;border:1px solid #999}
 }
 @media (max-width:600px){.top{position:static}.nav{gap:0 14px}.marca small{display:none}}
+
+/* Recursos de la lección */
+.recursos{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));margin-top:8px}
+.recurso{background:var(--bg);border:1px solid var(--linea);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:8px}
+.recurso audio{width:100%}
+.recurso img{width:100%;height:auto;border-radius:10px}
+.recurso.enlace{flex-direction:row;align-items:center;gap:12px;text-decoration:none;color:var(--ink);min-height:64px}

@@ -45,7 +45,8 @@
       const E = window.SEM.escuelas;
       r.escuelas.forEach(x => {
         if (!x || !x.id) return;
-        if (!x.oculta && !(x.modulo && x.modulo.lecciones && x.modulo.lecciones.length)) return;
+        const mods = x.modulos && x.modulos.length ? x.modulos : (x.modulo ? [x.modulo] : []);
+        if (!x.oculta && !mods.some(m => m.lecciones && m.lecciones.length)) return;
         const i = E.findIndex(e => e.id === x.id);
         if (x.oculta) { if (i > -1) E.splice(i, 1); return; }
         if (i > -1) E[i] = x; else E.push(x);
@@ -84,6 +85,9 @@
       const a = this.avance(); delete a[escuela + '-' + n]; guardar(K_AVANCE, a); this.subirAvance();
     },
     hecha(escuela, n) { return !!this.avance()[escuela + '-' + n]; },
+    hechaK(k) { return !!this.avance()[k]; },
+    marcarK(k) { const a = this.avance(); a[k] = new Date().toLocaleDateString('es-CO'); guardar(K_AVANCE, a); this.subirAvance(); },
+    desmarcarK(k) { const a = this.avance(); delete a[k]; guardar(K_AVANCE, a); this.subirAvance(); },
     hechasDe(escuela, total) {
       let c = 0; for (let i = 1; i <= total; i++) if (this.hecha(escuela, i)) c++; return c;
     },
