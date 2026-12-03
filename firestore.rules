@@ -1,0 +1,37 @@
+rules_version = '2';
+// Reglas de seguridad de Sembradores.
+// Cambia TU_CORREO@gmail.com por el mismo correo que pusiste en js/config.js (en minúscula).
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function correo() { return request.auth.token.email.lower(); }
+    function verificado() { return request.auth != null && request.auth.token.email_verified == true; }
+    function tieneRol() { return verificado() && exists(/databases/$(database)/documents/roles/$(correo())); }
+    function miRol() { return get(/databases/$(database)/documents/roles/$(correo())).data; }
+    function esAdmin() {
+      return verificado() && (correo() in ['TU_CORREO@gmail.com'] || (tieneRol() && miRol().rol == 'admin'));
+    }
+    function esDeParroquia() { return tieneRol() && miRol().rol in ['parroco', 'tutor']; }
+
+    // Contenido y ajustes: los lee todo el mundo, solo los administradores los cambian.
+    match /config/{doc}   { allow read: if true; allow write: if esAdmin(); }
+    match /escuelas/{id}  { allow read: if true; allow write: if esAdmin(); }
+
+    // Equipo del panel.
+    match /roles/{c} {
+      allow read: if esAdmin() || (verificado() && correo() == c);
+      allow write: if esAdmin();
+    }
+
+    // Inscripciones: cualquiera se inscribe; cada celular solo puede actualizar su avance;
+    // los párrocos y tutores leen las de su parroquia; los administradores, todas.
+    match /inscripciones/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['nombre','parroquia','municipio','rol','celular','fecha','avance','creado'])
+                    && request.resource.data.nombre is string && request.resource.data.nombre.size() > 1 && request.resource.data.nombre.size() < 120
+                    && request.resource.data.parroquia is string && request.resource.data.parroquia.size() < 120;
+      allow update: if esAdmin() || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['avance']);
+      allow read:   if esAdmin() || (esDeParroquia() && resource.data.parroquia == miRol().parroquia);
+      allow delete: if esAdmin();
+    }
+  }
+}

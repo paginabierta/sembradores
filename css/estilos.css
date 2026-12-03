@@ -144,7 +144,7 @@ section.band{padding-block:clamp(32px,5vw,64px)}
 /* Formularios */
 form{display:flex;flex-direction:column;gap:14px;max-width:560px}
 label{font-weight:700;display:flex;flex-direction:column;gap:6px}
-input,select,textarea{font:inherit;font-size:17px;padding:12px 14px;border-radius:12px;border:1.5px solid var(--linea);background:var(--papel);color:var(--ink);min-height:48px}
+input,select,textarea{font:inherit;font-weight:400;font-size:17px;padding:12px 14px;border-radius:12px;border:1.5px solid var(--linea);background:var(--papel);color:var(--ink);min-height:48px}
 .nota{font-size:15px;color:var(--tenue)}
 .ok{background:var(--cafetal);border-radius:14px;padding:14px 16px}
 

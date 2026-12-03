@@ -215,7 +215,9 @@
         <p class="sub">Tus datos sirven para que tu parroquia y tu tutor te acompañen. No se usan para nada más.</p>
         <form id="formInscripcion" novalidate>
           <label>Nombre completo<input name="nombre" required autocomplete="name" value="${esc(p.nombre)}"></label>
-          <label>Parroquia<input name="parroquia" required value="${esc(p.parroquia)}"></label>
+          ${(C.parroquias || []).length
+            ? `<label>Parroquia<select name="parroquia" required><option value="">Escoge tu parroquia</option>${C.parroquias.map(x => `<option ${p.parroquia === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>`
+            : `<label>Parroquia<input name="parroquia" required value="${esc(p.parroquia)}"></label>`}
           <label>Municipio y vereda<input name="municipio" value="${esc(p.municipio)}"></label>
           <label>Tu servicio
             <select name="rol">${['Todavía ninguno, quiero formarme', 'Catequista', 'Ministro de la Palabra', 'Ministro extraordinario de la Comunión', 'Animador de liturgia o música', 'Pastoral familiar', 'Pastoral juvenil', 'Acompañante de escucha', 'Docente de Educación Religiosa', 'Religiosa o religioso', 'Diácono', 'Presbítero', 'Otro'].map(r => `<option ${p.rol === r ? 'selected' : ''}>${r}</option>`).join('')}</select></label>
@@ -243,6 +245,7 @@
         <div class="tarjeta"><h3>3. Acompaña</h3><p>Reúne al grupo una vez al mes para el encuentro: compartir la práctica, orar y resolver dudas.</p></div>
         <div class="tarjeta"><h3>4. Envía</h3><p>Al terminar una escuela, celebra el rito de envío en la misa dominical y presenta a la comunidad su nuevo servidor.</p></div>
       </div>
+      ${C.whatsappCoordinacion ? `<div class="caja"><h2 style="font-size:22px;margin-bottom:6px">Coordinación</h2><p style="color:var(--suave)">Escríbenos por WhatsApp al ${esc(C.whatsappCoordinacion)}. <a href="https://wa.me/${esc(String(C.whatsappCoordinacion).replace(/\D/g, ''))}" target="_blank" rel="noopener">Abrir WhatsApp</a></p></div>` : ''}
       <div class="caja" id="carta"><h2 style="font-size:24px;margin-bottom:10px">Carta de aval del párroco</h2>
         <p style="color:var(--suave);margin-bottom:12px">Para entrar a una escuela del paso 3. Cópiala, complétala y entrégala al tutor de zona.</p>
         <div style="background:var(--bg);border:1px dashed var(--linea);border-radius:14px;padding:18px;white-space:pre-line" id="textoCarta">${esc(cartaAval())}</div>
@@ -334,9 +337,8 @@
     });
   }
 
-  aviso();
   window.addEventListener('hashchange', mostrar);
-  mostrar();
+  DATOS.cargarRemoto().finally(() => { aviso(); mostrar(); });
 
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) { /* sin modo sin conexión */ }

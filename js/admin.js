@@ -1,0 +1,431 @@
+/* Sembradores · Panel del equipo (administradores y párrocos) */
+{
+  const $ = s => document.querySelector(s);
+  const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const C = window.CONFIG;
+  const BASE = JSON.parse(JSON.stringify(window.SEM.escuelas)); // contenido de los archivos
+  const GRUPOS = ['Escuela de Jesús', 'Fundamentos', 'Ministerios', 'Sectores'];
+  const COLORES = { trigo: 'Trigo', barro: 'Barro', cafetal: 'Cafetal', cielo: 'Cielo', oro: 'Oro' };
+  const LITURGICOS = { '#8E7CC3': 'Morado (Adviento, Cuaresma)', '#C99A2E': 'Blanco y dorado (Navidad, Pascua)', '#B23A2E': 'Rojo (Pentecostés, mártires)', '#5E8C4A': 'Verde (Tiempo Ordinario)', '#D88BA5': 'Rosado (Gaudete, Laetare)' };
+  const SERVICIOS = ['Todavía ninguno, quiero formarme', 'Catequista', 'Ministro de la Palabra', 'Ministro extraordinario de la Comunión', 'Animador de liturgia o música', 'Pastoral familiar', 'Pastoral juvenil', 'Acompañante de escucha', 'Docente de Educación Religiosa', 'Religiosa o religioso', 'Diácono', 'Presbítero', 'Otro'];
+  const ERRORES = {
+    'auth/invalid-credential': 'Correo o contraseña incorrectos.', 'auth/wrong-password': 'Contraseña incorrecta.',
+    'auth/user-not-found': 'No hay una cuenta con ese correo.', 'auth/email-already-in-use': 'Ya existe una cuenta con ese correo. Usa «Entrar».',
+    'auth/weak-password': 'La contraseña debe tener al menos 6 caracteres.', 'auth/invalid-email': 'El correo no es válido.',
+    'auth/popup-closed-by-user': 'Se cerró la ventana de Google antes de terminar.', 'auth/unauthorized-domain': 'Este dominio no está autorizado en Firebase (Authentication › Configuración › Dominios autorizados).',
+    'permission-denied': 'No tienes permiso para esto. Revisa las reglas de Firestore y tu rol.'
+  };
+  const msgError = e => ERRORES[e && e.code] || (e && e.message) || 'Ocurrió un error.';
+
+  let db, auth, usuario = null, rol = null, pestana = 'resumen';
+  let inscritos = [], remotas = {}, ajustes = {}, equipo = [], seleccion = null, borrador = null;
+  const esAdmin = () => rol && rol.rol === 'admin';
+
+  function estado(t, ms) {
+    let el = $('#estado'); if (!el) return;
+    el.textContent = t; if (ms) setTimeout(() => { if (el.textContent === t) el.textContent = ''; }, ms);
+  }
+
+  /* ---------- Inicio y sesión ---------- */
+  async function iniciar() {
+    if (!DATOS.configurado()) return pintar(sinFirebase());
+    db = await DATOS.conectar(true);
+    if (!db || !window.firebase || !firebase.auth) return pintar(`<section class="band"><div class="wrap"><h2>No se pudo conectar</h2><p class="sub">Revisa tu conexión a internet y la configuración de Firebase en js/config.js.</p></div></section>`);
+    auth = firebase.auth();
+    auth.onAuthStateChanged(async u => { usuario = u; await entrar(); });
+  }
+
+  async function entrar() {
+    pintarSesion();
+    if (!usuario) return pintar(pantallaIngreso());
+    const correo = (usuario.email || '').toLowerCase();
+    const conClave = usuario.providerData.some(p => p.providerId === 'password');
+    if (conClave && !usuario.emailVerified) return pintar(pantallaVerificar());
+    rol = null;
+    if ((C.administradores || []).map(x => x.toLowerCase()).includes(correo)) rol = { rol: 'admin', nombre: usuario.displayName || correo };
+    else {
+      try { const d = await db.collection('roles').doc(correo).get(); if (d.exists) rol = d.data(); } catch (e) { /* sin rol */ }
+    }
+    if (!rol) return pintar(`<section class="band"><div class="wrap entrar"><h2>Tu cuenta todavía no tiene acceso</h2><p class="sub">Entraste como <b>${esc(correo)}</b>. Pídele a la coordinación que te agregue en la pestaña «Equipo» del panel con este mismo correo.</p></div></section>`);
+    pestana = 'resumen';
+    await cargarTodo();
+    pintarPanel();
+  }
+
+  function pintar(html) { $('#panel').innerHTML = html; enlazarFormularios(); }
+  function pintarSesion() {
+    $('#sesion').innerHTML = usuario ? `<span class="nota">${esc(usuario.email)}${rol ? ' · ' + esc(rol.rol === 'admin' ? 'Administrador' : rol.rol === 'parroco' ? 'Párroco · ' + (rol.parroquia || '') : 'Tutor · ' + (rol.parroquia || '')) : ''}</span><button class="btn chico linea" type="button" data-accion="salir">Salir</button>` : '<a class="btn chico linea" href="index.html">Ir a la plataforma</a>';
+  }
+
+  function sinFirebase() {
+    return `<section class="band"><div class="wrap" style="max-width:760px;display:flex;flex-direction:column;gap:16px">
+      <span class="eyebrow">Panel del equipo</span><h2>Falta conectar Firebase</h2>
+      <p class="sub" style="margin:0">El panel guarda las inscripciones, el contenido y los ajustes en Firebase. Mientras no esté conectado, la plataforma funciona solo en cada celular.</p>
+      <ol style="margin:0;padding-left:22px;display:flex;flex-direction:column;gap:6px;color:var(--suave)">
+        <li>Crea un proyecto en console.firebase.google.com (por ejemplo <b>sembradores-ssg</b>).</li>
+        <li>Activa <b>Firestore Database</b> y <b>Authentication</b> (Correo/contraseña y Google).</li>
+        <li>En Authentication › Configuración › Dominios autorizados, agrega <b>paginabierta.github.io</b>.</li>
+        <li>Agrega una app web y copia sus datos en <b>js/config.js</b>, junto con tu correo en <b>administradores</b>.</li>
+        <li>Copia el contenido de <b>firestore.rules</b> en Firestore › Reglas, cambia el correo y publica.</li>
+      </ol>
+      <p class="nota">Los pasos completos están en el README.</p></div></section>`;
+  }
+
+  function pantallaIngreso() {
+    return `<section class="band"><div class="wrap entrar">
+      <span class="eyebrow">Panel del equipo</span><h2>Ingresa con tu cuenta</h2>
+      <p class="sub" style="margin:0">Para administradores, párrocos y tutores de Sembradores.</p>
+      <button class="btn oscuro" type="button" data-accion="google">Entrar con Google</button>
+      <p class="nota" style="text-align:center">o con tu correo</p>
+      <form id="formIngreso" novalidate style="max-width:none">
+        <label>Correo<input name="correo" type="email" autocomplete="email" required></label>
+        <label>Contraseña<input name="clave" type="password" autocomplete="current-password" required></label>
+        <div class="fila"><button class="btn" type="submit" name="modo" value="entrar">Entrar</button><button class="btn linea" type="submit" name="modo" value="crear">Crear cuenta</button></div>
+        <button type="button" data-accion="olvide" style="align-self:start;background:none;border:none;color:var(--arcilla);font:inherit;text-decoration:underline;cursor:pointer;min-height:44px">Olvidé mi contraseña</button>
+        <div id="msgIngreso" role="status"></div>
+      </form></div></section>`;
+  }
+
+  function pantallaVerificar() {
+    return `<section class="band"><div class="wrap entrar">
+      <h2>Confirma tu correo</h2>
+      <p class="sub" style="margin:0">Te enviamos un enlace a <b>${esc(usuario.email)}</b>. Ábrelo (revisa también la carpeta de spam) y luego toca «Ya lo confirmé».</p>
+      <div class="fila"><button class="btn" type="button" data-accion="verificado">Ya lo confirmé</button><button class="btn linea" type="button" data-accion="reenviar">Reenviar el correo</button></div>
+      <div id="msgIngreso" role="status"></div></div></section>`;
+  }
+
+  /* ---------- Datos ---------- */
+  async function cargarTodo() {
+    estado('Cargando…');
+    try {
+      let q = db.collection('inscripciones');
+      if (!esAdmin()) q = q.where('parroquia', '==', rol.parroquia || '—');
+      const r = await q.get();
+      inscritos = r.docs.map(d => Object.assign({ id: d.id }, d.data()))
+        .sort((a, b) => ((b.creado && b.creado.seconds) || 0) - ((a.creado && a.creado.seconds) || 0));
+    } catch (e) { inscritos = []; estado(msgError(e)); }
+    if (esAdmin()) {
+      try {
+        const [esc_, cfg, rs] = await Promise.all([db.collection('escuelas').get(), db.collection('config').doc('general').get(), db.collection('roles').get()]);
+        remotas = {}; esc_.docs.forEach(d => { remotas[d.id] = d.data(); });
+        ajustes = cfg.exists ? cfg.data() : {};
+        equipo = rs.docs.map(d => Object.assign({ correo: d.id }, d.data()));
+      } catch (e) { estado(msgError(e)); return; }
+    }
+    estado('');
+  }
+
+  function escuelasActuales() {
+    const lista = BASE.map(b => remotas[b.id] ? Object.assign({}, remotas[b.id], { _origen: remotas[b.id].oculta ? 'oculta' : 'editada' }) : Object.assign({}, b, { _origen: 'original' }));
+    Object.keys(remotas).forEach(id => { if (!BASE.some(b => b.id === id)) lista.push(Object.assign({}, remotas[id], { _origen: remotas[id].oculta ? 'oculta' : 'nueva' })); });
+    return lista;
+  }
+  const nombreEscuela = id => { const e = escuelasActuales().find(x => x.id === id); return e && e.nombre ? e.nombre : id; };
+  function resumenAvance(av) {
+    const por = {};
+    Object.keys(av || {}).forEach(k => { const id = k.replace(/-\d+$/, ''); por[id] = (por[id] || 0) + 1; });
+    return por;
+  }
+  const totalLecciones = av => Object.keys(av || {}).length;
+
+  /* ---------- Panel ---------- */
+  function pintarPanel() {
+    pintarSesion();
+    const tabs = esAdmin()
+      ? [['resumen', 'Resumen'], ['inscritos', 'Inscritos'], ['contenido', 'Escuelas y lecciones'], ['ajustes', 'Ajustes'], ['equipo', 'Equipo']]
+      : [['resumen', 'Resumen'], ['inscritos', 'Mi parroquia']];
+    const cuerpo = { resumen, inscritos: vistaInscritos, contenido: vistaContenido, ajustes: vistaAjustes, equipo: vistaEquipo }[pestana]();
+    pintar(`<section class="band" style="padding-top:28px"><div class="wrap">
+      <div class="pestanas" role="tablist">${tabs.map(([k, t]) => `<button role="tab" type="button" data-pestana="${k}" aria-selected="${k === pestana}">${t}</button>`).join('')}</div>
+      ${cuerpo}<div class="estado" id="estado" role="status"></div></div></section>`);
+  }
+
+  function resumen() {
+    const parroquias = {}, servicios = {}, escuelas = {};
+    let lecciones = 0;
+    inscritos.forEach(i => {
+      parroquias[i.parroquia] = (parroquias[i.parroquia] || 0) + 1;
+      servicios[i.rol] = (servicios[i.rol] || 0) + 1;
+      const r = resumenAvance(i.avance); Object.keys(r).forEach(id => { escuelas[id] = (escuelas[id] || 0) + 1; });
+      lecciones += totalLecciones(i.avance);
+    });
+    const activos = inscritos.filter(i => totalLecciones(i.avance) > 0).length;
+    const filas = (obj, titulo, nom) => {
+      const ent = Object.entries(obj).sort((a, b) => b[1] - a[1]); const max = Math.max(1, ...ent.map(x => x[1]));
+      return `<div class="caja" style="flex:1 1 320px"><h2 style="font-size:20px;margin-bottom:10px">${titulo}</h2>${ent.length ? `<table><tbody>${ent.map(([k, v]) => `<tr><td>${esc(nom ? nom(k) : k || 'Sin dato')}</td><td style="width:45%"><div class="barrita"><div class="barra"><i style="width:${v / max * 100}%"></i></div><span class="num">${v}</span></div></td></tr>`).join('')}</tbody></table>` : '<p class="nota">Todavía no hay datos.</p>'}</div>`;
+    };
+    return `<div class="cifras">
+      <div class="cifra"><b>${inscritos.length}</b><span>inscritos${esAdmin() ? '' : ' en ' + esc(rol.parroquia)}</span></div>
+      <div class="cifra"><b>${activos}</b><span>ya empezaron alguna lección</span></div>
+      <div class="cifra"><b>${lecciones}</b><span>lecciones hechas en total</span></div>
+      ${esAdmin() ? `<div class="cifra"><b>${Object.keys(parroquias).length}</b><span>parroquias con inscritos</span></div>` : ''}
+    </div>
+    <div class="fila" style="align-items:stretch">${esAdmin() ? filas(parroquias, 'Por parroquia') : ''}${filas(escuelas, 'Personas por escuela', nombreEscuela)}${filas(servicios, 'Por servicio')}</div>
+    <p class="nota" style="margin-top:14px">El avance se actualiza cuando cada persona marca sus lecciones con conexión.</p>`;
+  }
+
+  let filtroParroquia = '', busqueda = '';
+  function filtrados() {
+    const b = busqueda.trim().toLowerCase();
+    return inscritos.filter(i => (!filtroParroquia || i.parroquia === filtroParroquia) && (!b || (i.nombre + ' ' + i.municipio + ' ' + i.rol).toLowerCase().includes(b)));
+  }
+  function vistaInscritos() {
+    const parroquias = [...new Set(inscritos.map(i => i.parroquia))].sort();
+    const lista = filtrados();
+    return `<div class="herramientas">
+      <label>Buscar<input id="busqueda" value="${esc(busqueda)}" placeholder="Nombre, vereda o servicio"></label>
+      ${esAdmin() ? `<label>Parroquia<select id="filtroParroquia"><option value="">Todas</option>${parroquias.map(p => `<option ${p === filtroParroquia ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select></label>` : ''}
+      <button class="btn chico oscuro" type="button" data-accion="csv">Descargar en Excel (CSV)</button>
+      <button class="btn chico linea" type="button" data-accion="recargar">Actualizar</button>
+      <span class="nota">${lista.length} de ${inscritos.length}</span></div>
+    <div class="tabla-caja"><table><thead><tr><th>Nombre</th>${esAdmin() ? '<th>Parroquia</th>' : ''}<th>Municipio y vereda</th><th>Servicio</th><th>Celular</th><th>Escuelas y lecciones</th><th>Inscrito</th>${esAdmin() ? '<th></th>' : ''}</tr></thead><tbody>
+    ${lista.length ? lista.map(i => {
+      const r = resumenAvance(i.avance);
+      return `<tr><td><b>${esc(i.nombre)}</b></td>${esAdmin() ? `<td>${esc(i.parroquia)}</td>` : ''}<td>${esc(i.municipio)}</td><td>${esc(i.rol)}</td>
+        <td>${i.celular ? `<a href="https://wa.me/57${esc(String(i.celular).replace(/\D/g, '').replace(/^57/, ''))}" target="_blank" rel="noopener">${esc(i.celular)}</a>` : ''}</td>
+        <td>${Object.keys(r).length ? Object.entries(r).map(([id, n]) => `<span class="etiqueta">${esc(nombreEscuela(id))} · ${n}</span>`).join(' ') : '<span class="nota">Sin empezar</span>'}</td>
+        <td style="white-space:nowrap">${esc(i.fecha)}</td>
+        ${esAdmin() ? `<td><button class="btn chico peligro" type="button" data-accion="borrarInscrito" data-id="${esc(i.id)}">Borrar</button></td>` : ''}</tr>`;
+    }).join('') : `<tr><td colspan="8" class="nota">No hay inscritos con ese filtro.</td></tr>`}
+    </tbody></table></div>`;
+  }
+
+  /* ---------- Editor de contenido ---------- */
+  function vistaContenido() {
+    const lista = escuelasActuales();
+    if (!seleccion) seleccion = lista[0] && lista[0].id;
+    const actual = lista.find(e => e.id === seleccion);
+    if (actual && (!borrador || borrador.id !== actual.id)) borrador = JSON.parse(JSON.stringify(actual));
+    const grupos = GRUPOS.map(g => [g, lista.filter(e => e.grupo === g)]).concat([['Otras', lista.filter(e => !GRUPOS.includes(e.grupo))]]);
+    return `<div class="editor"><nav aria-label="Escuelas">
+      ${grupos.filter(g => g[1].length).map(([g, es]) => `<p class="nota" style="padding:8px 12px 2px;font-weight:700">${esc(g)}</p>${es.map(e => `<button type="button" data-escuela="${esc(e.id)}" aria-current="${e.id === seleccion}"><span>${esc(e.nombre || e.id)}</span><small>${e._origen === 'original' ? '' : e._origen}</small></button>`).join('')}`).join('')}
+      <form id="formNueva" style="padding:12px;gap:8px;max-width:none" novalidate><label style="font-size:14px">Nueva escuela (identificador corto, sin espacios)<input name="id" placeholder="ej. misiones" pattern="[a-z0-9]+"></label><button class="btn chico" type="submit">Crear escuela</button></form>
+    </nav><section>${borrador ? editorEscuela(borrador) : '<p class="nota">Escoge una escuela.</p>'}</section></div>`;
+  }
+
+  function campo(etq, nombre, valor, tipo, extra) {
+    if (tipo === 'area') return `<label class="${extra || ''}">${etq}<textarea data-campo="${nombre}" rows="${extra === 'ancho' ? 4 : 3}">${esc(valor)}</textarea></label>`;
+    return `<label class="${extra || ''}">${etq}<input data-campo="${nombre}" value="${esc(valor)}"></label>`;
+  }
+  function selector(etq, nombre, valor, opciones) {
+    return `<label>${etq}<select data-campo="${nombre}">${Object.entries(opciones).map(([v, t]) => `<option value="${esc(v)}" ${String(valor) === String(v) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
+  }
+
+  function editorEscuela(e) {
+    const origen = e._origen;
+    const L = (e.modulo && e.modulo.lecciones) || [];
+    return `<div class="caja" style="display:flex;flex-direction:column;gap:14px">
+      <div class="fila" style="justify-content:space-between;align-items:center"><div><span class="eyebrow">Escuela · ${esc(e.id)}</span><h2 style="font-size:28px">${esc(e.nombre || 'Sin nombre')}</h2></div>
+        <span class="etiqueta">${origen === 'original' ? 'Contenido original' : origen === 'editada' ? 'Editada en el panel' : origen === 'nueva' ? 'Creada en el panel' : 'Oculta en la plataforma'}</span></div>
+      <div class="form">
+        ${campo('Nombre', 'nombre', e.nombre)}
+        ${selector('Grupo', 'grupo', e.grupo, Object.fromEntries(GRUPOS.map(g => [g, g])))}
+        ${selector('Paso del camino', 'paso', e.paso, { 1: '1 · Kerigma', 2: '2 · La fe de la Iglesia', 3: '3 · Escuela', 4: '4 · Formación permanente' })}
+        ${selector('Color del sobre', 'color', e.color, COLORES)}
+        ${campo('Frase corta (tarjeta)', 'texto', e.texto, 'area', 'ancho')}
+        ${campo('Descripción', 'descripcion', e.descripcion, 'area', 'ancho')}
+        ${campo('Para quién', 'para', e.para)}
+        ${campo('Requisito', 'requisito', e.requisito)}
+        ${campo('Documentos de base (uno por línea)', 'fuentes', (e.fuentes || []).join('\n'), 'area')}
+        ${campo('Próximos módulos (uno por línea)', 'proximos', (e.proximos || []).join('\n'), 'area')}
+        ${campo('Título del módulo', 'modulo.titulo', e.modulo && e.modulo.titulo, null, 'ancho')}
+      </div></div>
+    <h2 style="font-size:24px">Lecciones (${L.length})</h2>
+    ${L.map((l, i) => `<details class="leccion-ed" ${i === abierta ? 'open' : ''} data-i="${i}"><summary><span class="bola" style="width:30px;height:30px;border-radius:50%;background:var(--linea);display:inline-flex;align-items:center;justify-content:center;font-size:14px">${i + 1}</span>${esc(l.titulo || 'Lección sin título')}<span class="nota" style="font-weight:400">${esc(l.cita || '')}</span></summary>
+      <div class="form">
+        ${campo('Título', 'L.' + i + '.titulo', l.titulo)}${campo('Cita bíblica (ej. Mt 13, 3)', 'L.' + i + '.cita', l.cita)}
+        ${campo('Para empezar (ambientación)', 'L.' + i + '.ambientacion', l.ambientacion, 'area', 'ancho')}
+        ${campo('La Palabra (resumen del pasaje)', 'L.' + i + '.palabra', l.palabra, 'area', 'ancho')}
+        ${campo('Para comprender (deja una línea en blanco entre párrafos)', 'L.' + i + '.contenido', (l.contenido || []).join('\n\n'), 'area', 'ancho')}
+        ${campo('Práctica de la semana', 'L.' + i + '.practica', l.practica, 'area')}${campo('Para llevar al encuentro', 'L.' + i + '.pregunta', l.pregunta, 'area')}
+        ${campo('Oración y envío', 'L.' + i + '.oracion', l.oracion, 'area', 'ancho')}
+        <div class="acciones ancho"><button class="btn chico linea" type="button" data-accion="subir" data-i="${i}" ${i ? '' : 'disabled'}>Subir</button><button class="btn chico linea" type="button" data-accion="bajar" data-i="${i}" ${i < L.length - 1 ? '' : 'disabled'}>Bajar</button><button class="btn chico peligro" type="button" data-accion="quitarLeccion" data-i="${i}">Quitar lección</button></div>
+      </div></details>`).join('')}
+    <div class="acciones"><button class="btn linea" type="button" data-accion="agregarLeccion">Agregar lección</button></div>
+    <div class="caja acciones" style="justify-content:space-between;align-items:center">
+      <div class="acciones"><button class="btn" type="button" data-accion="guardarEscuela">Guardar y publicar</button>
+      ${origen === 'oculta' ? '<button class="btn linea" type="button" data-accion="mostrarEscuela">Volver a mostrar</button>' : '<button class="btn linea" type="button" data-accion="ocultarEscuela">Ocultar de la plataforma</button>'}</div>
+      ${origen === 'editada' || origen === 'oculta' ? (BASE.some(b => b.id === e.id) ? '<button class="btn chico peligro" type="button" data-accion="restaurar">Volver al contenido original</button>' : '') : ''}
+      ${origen === 'nueva' ? '<button class="btn chico peligro" type="button" data-accion="borrarEscuela">Borrar esta escuela</button>' : ''}
+    </div>
+    <p class="nota">Los cambios se ven en la plataforma al recargarla. En los celulares que la tienen instalada, la próxima vez que abran con señal.</p>`;
+  }
+  let abierta = -1;
+
+  function leerEditor() {
+    if (!borrador) return;
+    document.querySelectorAll('[data-campo]').forEach(el => {
+      const k = el.dataset.campo, v = el.value;
+      if (k.startsWith('L.')) {
+        const [, i, f] = k.split('.'); const l = borrador.modulo.lecciones[+i];
+        l[f] = f === 'contenido' ? v.split(/\n\s*\n/).map(x => x.trim()).filter(Boolean) : v.trim();
+      } else if (k === 'modulo.titulo') { borrador.modulo = borrador.modulo || { lecciones: [] }; borrador.modulo.titulo = v.trim(); }
+      else if (k === 'fuentes' || k === 'proximos') borrador[k] = v.split('\n').map(x => x.trim()).filter(Boolean);
+      else if (k === 'paso') borrador.paso = +v;
+      else borrador[k] = v.trim();
+    });
+  }
+  function limpio(e) { const c = JSON.parse(JSON.stringify(e)); delete c._origen; return c; }
+
+  /* ---------- Ajustes ---------- */
+  function vistaAjustes() {
+    const a = Object.assign({}, { aviso: C.aviso, emisoras: C.emisoras, whatsappCoordinacion: C.whatsappCoordinacion, parroquias: C.parroquias }, ajustes);
+    const av = a.aviso || {};
+    const emis = (a.emisoras && a.emisoras.length) ? a.emisoras : [{}];
+    return `<form id="formAjustes" novalidate style="max-width:880px;gap:20px">
+      <div class="caja"><h2 style="font-size:22px;margin-bottom:12px">Aviso de la franja superior</h2><div class="form">
+        <label style="flex-direction:row;align-items:center;gap:10px" class="ancho"><input type="checkbox" name="avisoActivo" ${av.titulo ? 'checked' : ''} style="width:22px;height:22px;min-height:auto"> Mostrar el aviso</label>
+        <label>Título<input name="avisoTitulo" value="${esc(av.titulo)}" placeholder="Tiempo de Adviento"></label>
+        <label>Color litúrgico<select name="avisoColor">${Object.entries(LITURGICOS).map(([v, t]) => `<option value="${v}" ${av.color === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+        <label class="ancho">Texto<input name="avisoTexto" value="${esc(av.texto)}"></label>
+        <label>Enlace (ej. #escuela-biblica)<input name="avisoEnlace" value="${esc(av.enlace)}"></label>
+        <label>Texto del enlace<input name="avisoTextoEnlace" value="${esc(av.textoEnlace)}"></label>
+      </div></div>
+      <div class="caja"><h2 style="font-size:22px;margin-bottom:6px">Parroquias</h2><p class="nota" style="margin-bottom:10px">Una por línea. Aparecen como lista en la inscripción y sirven para que cada párroco vea a su gente.</p>
+        <textarea name="parroquias" rows="8">${esc((a.parroquias || []).join('\n'))}</textarea></div>
+      <div class="caja"><h2 style="font-size:22px;margin-bottom:10px">Emisoras que transmiten las lecciones</h2>
+        <div id="emisoras">${emis.map(e => filaEmisora(e)).join('')}</div>
+        <button class="btn chico linea" type="button" data-accion="agregarEmisora">Agregar emisora</button></div>
+      <div class="caja"><h2 style="font-size:22px;margin-bottom:10px">WhatsApp de la coordinación</h2>
+        <label>Número con indicativo (ej. 573001234567)<input name="whatsapp" inputmode="tel" value="${esc(a.whatsappCoordinacion)}"></label></div>
+      <button class="btn" type="submit" style="align-self:start">Guardar ajustes</button>
+    </form>`;
+  }
+  function filaEmisora(e) {
+    return `<div class="fila-ed"><label>Nombre<input data-em="nombre" value="${esc(e.nombre)}"></label><label>Municipio<input data-em="municipio" value="${esc(e.municipio)}"></label><label>Horario<input data-em="horario" value="${esc(e.horario)}" placeholder="Sábados 7:00 a. m."></label><button class="btn chico peligro" type="button" data-accion="quitarEmisora" aria-label="Quitar emisora">Quitar</button></div>`;
+  }
+
+  /* ---------- Equipo ---------- */
+  function vistaEquipo() {
+    const parroquias = ajustes.parroquias || C.parroquias || [];
+    return `<div class="caja" style="margin-bottom:20px"><h2 style="font-size:22px;margin-bottom:6px">Dar acceso al panel</h2>
+      <p class="nota" style="margin-bottom:12px">La persona entra a admin.html con ese mismo correo (con Google o creando su cuenta). Los párrocos y tutores solo ven a los inscritos de su parroquia.</p>
+      <form id="formEquipo" class="form" novalidate>
+        <label>Correo<input name="correo" type="email" required></label>
+        <label>Nombre<input name="nombre"></label>
+        <label>Rol<select name="rol"><option value="parroco">Párroco</option><option value="tutor">Tutor de zona</option><option value="admin">Administrador</option></select></label>
+        <label>Parroquia${parroquias.length ? `<select name="parroquia"><option value="">—</option>${parroquias.map(p => `<option>${esc(p)}</option>`).join('')}</select>` : '<input name="parroquia" placeholder="Agrega primero las parroquias en Ajustes">'}</label>
+        <div class="ancho"><button class="btn" type="submit">Dar acceso</button></div>
+      </form></div>
+    <div class="tabla-caja"><table><thead><tr><th>Correo</th><th>Nombre</th><th>Rol</th><th>Parroquia</th><th></th></tr></thead><tbody>
+      ${(C.administradores || []).map(c => `<tr><td>${esc(c)}</td><td></td><td>Administrador principal</td><td></td><td class="nota">En config.js</td></tr>`).join('')}
+      ${equipo.map(m => `<tr><td>${esc(m.correo)}</td><td>${esc(m.nombre)}</td><td>${esc({ admin: 'Administrador', parroco: 'Párroco', tutor: 'Tutor de zona' }[m.rol] || m.rol)}</td><td>${esc(m.parroquia)}</td><td><button class="btn chico peligro" type="button" data-accion="quitarMiembro" data-id="${esc(m.correo)}">Quitar</button></td></tr>`).join('')}
+    </tbody></table></div>`;
+  }
+
+  /* ---------- Acciones ---------- */
+  const confirmar = {};
+  function doble(btn, clave) {
+    if (confirmar[clave]) { delete confirmar[clave]; return true; }
+    confirmar[clave] = true; const t = btn.textContent; btn.textContent = '¿Seguro? Toca otra vez';
+    setTimeout(() => { delete confirmar[clave]; if (btn.isConnected) btn.textContent = t; }, 4000);
+    return false;
+  }
+
+  document.addEventListener('click', async ev => {
+    const t = ev.target.closest('[data-accion],[data-pestana],[data-escuela]'); if (!t) return;
+    if (t.dataset.pestana) { if (pestana === 'contenido' && borrador) leerEditor(); pestana = t.dataset.pestana; return pintarPanel(); }
+    if (t.dataset.escuela) { leerEditor(); seleccion = t.dataset.escuela; borrador = null; abierta = -1; return pintarPanel(); }
+    const a = t.dataset.accion;
+    try {
+      if (a === 'salir') { await auth.signOut(); rol = null; return; }
+      if (a === 'google') { await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()); return; }
+      if (a === 'olvide') {
+        const correo = $('#formIngreso [name=correo]').value.trim();
+        if (!correo) return ($('#msgIngreso').innerHTML = '<p class="ok" style="background:var(--barro)">Escribe tu correo arriba y vuelve a tocar «Olvidé mi contraseña».</p>');
+        await auth.sendPasswordResetEmail(correo); $('#msgIngreso').innerHTML = '<p class="ok">Te enviamos un correo para cambiar la contraseña.</p>'; return;
+      }
+      if (a === 'reenviar') { await usuario.sendEmailVerification(); $('#msgIngreso').innerHTML = '<p class="ok">Correo reenviado.</p>'; return; }
+      if (a === 'verificado') { await usuario.reload(); usuario = auth.currentUser; return entrar(); }
+      if (a === 'recargar') { await cargarTodo(); return pintarPanel(); }
+      if (a === 'csv') return descargarCSV();
+      if (a === 'borrarInscrito') { if (!doble(t, a + t.dataset.id)) return; await db.collection('inscripciones').doc(t.dataset.id).delete(); inscritos = inscritos.filter(i => i.id !== t.dataset.id); pintarPanel(); return estado('Inscripción borrada.', 3000); }
+      if (['subir', 'bajar', 'quitarLeccion', 'agregarLeccion'].includes(a)) {
+        leerEditor(); const L = borrador.modulo.lecciones, i = +t.dataset.i;
+        if (a === 'subir') { [L[i - 1], L[i]] = [L[i], L[i - 1]]; abierta = i - 1; }
+        if (a === 'bajar') { [L[i + 1], L[i]] = [L[i], L[i + 1]]; abierta = i + 1; }
+        if (a === 'quitarLeccion') { if (!doble(t, a + i)) return; L.splice(i, 1); abierta = -1; }
+        if (a === 'agregarLeccion') { L.push({ titulo: 'Nueva lección', cita: '', ambientacion: '', palabra: '', contenido: [], practica: '', pregunta: '', oracion: '' }); abierta = L.length - 1; }
+        return pintarPanel();
+      }
+      if (a === 'guardarEscuela' || a === 'ocultarEscuela' || a === 'mostrarEscuela') {
+        leerEditor(); const datos = limpio(borrador);
+        if (a === 'ocultarEscuela') datos.oculta = true; else delete datos.oculta;
+        await db.collection('escuelas').doc(datos.id).set(datos);
+        remotas[datos.id] = datos; borrador = null; pintarPanel();
+        return estado(a === 'ocultarEscuela' ? 'La escuela quedó oculta.' : 'Guardado y publicado.', 3000);
+      }
+      if (a === 'restaurar') { if (!doble(t, a)) return; await db.collection('escuelas').doc(seleccion).delete(); delete remotas[seleccion]; borrador = null; pintarPanel(); return estado('Se restauró el contenido original.', 3000); }
+      if (a === 'borrarEscuela') { if (!doble(t, a)) return; await db.collection('escuelas').doc(seleccion).delete(); delete remotas[seleccion]; seleccion = null; borrador = null; pintarPanel(); return estado('Escuela borrada.', 3000); }
+      if (a === 'agregarEmisora') { $('#emisoras').insertAdjacentHTML('beforeend', filaEmisora({})); return; }
+      if (a === 'quitarEmisora') { t.closest('.fila-ed').remove(); return; }
+      if (a === 'quitarMiembro') { if (!doble(t, a + t.dataset.id)) return; await db.collection('roles').doc(t.dataset.id).delete(); equipo = equipo.filter(m => m.correo !== t.dataset.id); pintarPanel(); return estado('Acceso quitado.', 3000); }
+    } catch (e) {
+      const m = msgError(e);
+      if ($('#msgIngreso')) $('#msgIngreso').innerHTML = `<p class="ok" style="background:var(--barro)">${esc(m)}</p>`; else estado(m, 6000);
+    }
+  });
+
+  document.addEventListener('input', ev => {
+    if (ev.target.id === 'busqueda') { busqueda = ev.target.value; const pos = ev.target.selectionStart; pintarPanel(); const b = $('#busqueda'); b.focus(); b.setSelectionRange(pos, pos); }
+  });
+  document.addEventListener('change', ev => {
+    if (ev.target.id === 'filtroParroquia') { filtroParroquia = ev.target.value; pintarPanel(); }
+  });
+
+  function enlazarFormularios() {
+    const fi = $('#formIngreso');
+    if (fi) fi.addEventListener('submit', async ev => {
+      ev.preventDefault();
+      const correo = fi.correo.value.trim(), clave = fi.clave.value, modo = ev.submitter && ev.submitter.value;
+      try {
+        if (modo === 'crear') { const r = await auth.createUserWithEmailAndPassword(correo, clave); await r.user.sendEmailVerification(); }
+        else await auth.signInWithEmailAndPassword(correo, clave);
+      } catch (e) { $('#msgIngreso').innerHTML = `<p class="ok" style="background:var(--barro)">${esc(msgError(e))}</p>`; }
+    });
+    const fn = $('#formNueva');
+    if (fn) fn.addEventListener('submit', ev => {
+      ev.preventDefault();
+      const id = fn.id.value.trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+      if (!id) return estado('Escribe un identificador con letras y números, sin espacios.', 4000);
+      if (escuelasActuales().some(e => e.id === id)) return estado('Ya existe una escuela con ese identificador.', 4000);
+      leerEditor();
+      remotas[id] = { id, nombre: 'Nueva escuela', grupo: 'Ministerios', paso: 3, color: 'trigo', texto: '', descripcion: '', para: '', requisito: '', fuentes: [], proximos: [], modulo: { titulo: 'Módulo 1', lecciones: [] } };
+      seleccion = id; borrador = null; pintarPanel(); estado('Escuela creada en borrador. Completa y toca «Guardar y publicar».', 5000);
+    });
+    const fa = $('#formAjustes');
+    if (fa) fa.addEventListener('submit', async ev => {
+      ev.preventDefault();
+      const d = {
+        aviso: fa.avisoActivo.checked ? { titulo: fa.avisoTitulo.value.trim(), color: fa.avisoColor.value, texto: fa.avisoTexto.value.trim(), enlace: fa.avisoEnlace.value.trim(), textoEnlace: fa.avisoTextoEnlace.value.trim() } : { titulo: '' },
+        parroquias: fa.parroquias.value.split('\n').map(x => x.trim()).filter(Boolean),
+        emisoras: [...document.querySelectorAll('#emisoras .fila-ed')].map(f => ({ nombre: f.querySelector('[data-em=nombre]').value.trim(), municipio: f.querySelector('[data-em=municipio]').value.trim(), horario: f.querySelector('[data-em=horario]').value.trim() })).filter(e => e.nombre),
+        whatsappCoordinacion: fa.whatsapp.value.replace(/\D/g, '')
+      };
+      try { await db.collection('config').doc('general').set(d); ajustes = d; estado('Ajustes guardados.', 3000); }
+      catch (e) { estado(msgError(e), 6000); }
+    });
+    const fe = $('#formEquipo');
+    if (fe) fe.addEventListener('submit', async ev => {
+      ev.preventDefault();
+      const correo = fe.correo.value.trim().toLowerCase();
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(correo)) return estado('Escribe un correo válido.', 4000);
+      const m = { nombre: fe.nombre.value.trim(), rol: fe.rol.value, parroquia: fe.parroquia.value.trim() };
+      if (m.rol !== 'admin' && !m.parroquia) return estado('Los párrocos y tutores necesitan una parroquia.', 4000);
+      try { await db.collection('roles').doc(correo).set(m); equipo = equipo.filter(x => x.correo !== correo).concat([Object.assign({ correo }, m)]); pintarPanel(); estado('Acceso dado.', 3000); }
+      catch (e) { estado(msgError(e), 6000); }
+    });
+  }
+
+  function descargarCSV() {
+    const lista = filtrados();
+    const cab = ['Nombre', 'Parroquia', 'Municipio y vereda', 'Servicio', 'Celular', 'Inscrito', 'Lecciones hechas', 'Escuelas'];
+    const filas = lista.map(i => { const r = resumenAvance(i.avance); return [i.nombre, i.parroquia, i.municipio, i.rol, i.celular, i.fecha, totalLecciones(i.avance), Object.entries(r).map(([id, n]) => nombreEscuela(id) + ' (' + n + ')').join('; ')]; });
+    const csv = '﻿' + [cab].concat(filas).map(f => f.map(v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"').join(';')).join('\r\n');
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a'); a.href = url; a.download = 'inscritos-sembradores-' + new Date().toLocaleDateString('es-CO').replace(/\//g, '-') + '.csv';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+  }
+
+  iniciar();
+}
