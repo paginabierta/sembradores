@@ -6,17 +6,17 @@ window.CONFIG = {
   diocesis: 'Diócesis de Socorro y San Gil',
 
   // Correos de los administradores principales (en minúscula). Deben coincidir con firestore.rules.
-  administradores: ['TU_CORREO@gmail.com'],
+  administradores: ['herwin1840@gmail.com'],
 
   // Firebase: pega aquí la configuración de la app web de tu proyecto.
   // Mientras esté vacío, todo funciona solo en el dispositivo y el panel no se puede usar.
   firebase: {
-    apiKey: '',
-    authDomain: '',
-    projectId: '',
-    storageBucket: '',
-    messagingSenderId: '',
-    appId: ''
+    apiKey: 'AIzaSyBicOu1Mr-aTrsdNsOwDiCDH955ykzKgMc',
+    authDomain: 'sembradores-ssg.firebaseapp.com',
+    projectId: 'sembradores-ssg',
+    storageBucket: 'sembradores-ssg.firebasestorage.app',
+    messagingSenderId: '912501961371',
+    appId: '1:912501961371:web:8142682043dda8d9320c3e'
   },
 
   /* ---- Valores iniciales (el panel los reemplaza) ---- */
