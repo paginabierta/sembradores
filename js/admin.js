@@ -12,7 +12,7 @@
     'auth/invalid-credential': 'Correo o contraseña incorrectos.', 'auth/wrong-password': 'Contraseña incorrecta.',
     'auth/user-not-found': 'No hay una cuenta con ese correo.', 'auth/email-already-in-use': 'Ya existe una cuenta con ese correo. Usa «Entrar».',
     'auth/weak-password': 'La contraseña debe tener al menos 6 caracteres.', 'auth/invalid-email': 'El correo no es válido.',
-    'auth/popup-closed-by-user': 'Se cerró la ventana de Google antes de terminar.', 'auth/unauthorized-domain': 'Este dominio no está autorizado en Firebase (Authentication › Configuración › Dominios autorizados).',
+    'auth/popup-closed-by-user': 'Se cerró la ventana de Google antes de terminar.', 'auth/internal-error': 'El ingreso con Google todavía no está listo. Entra con tu correo y contraseña.', 'auth/unauthorized-domain': 'Este dominio no está autorizado en Firebase (Authentication › Configuración › Dominios autorizados).',
     'permission-denied': 'No tienes permiso para esto. Revisa las reglas de Firestore y tu rol.'
   };
   const msgError = e => ERRORES[e && e.code] || (e && e.message) || 'Ocurrió un error.';
