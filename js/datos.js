@@ -54,7 +54,7 @@
         if (x.oculta) { if (i > -1) E.splice(i, 1); return; }
         if (i > -1) E[i] = x; else E.push(x);
       });
-      const orden = { 'Escuela de Jesús': 0, 'Fundamentos': 1, 'Ministerios': 2, 'Sectores': 3 };
+      const orden = { 'Escuela de Jesús': 0, 'Fundamentos': 1, 'Ministerios': 2, 'Sectores': 3, 'Sacramentos': 4 };
       E.sort((a, b) => (orden[a.grupo] ?? 9) - (orden[b.grupo] ?? 9) || (a.orden ?? 50) - (b.orden ?? 50));
     }
   }

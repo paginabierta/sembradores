@@ -4,7 +4,7 @@
   const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const C = window.CONFIG;
   const BASE = JSON.parse(JSON.stringify(window.SEM.escuelas)); // contenido de los archivos
-  const GRUPOS = ['Escuela de Jesús', 'Fundamentos', 'Ministerios', 'Sectores'];
+  const GRUPOS = ['Escuela de Jesús', 'Fundamentos', 'Ministerios', 'Sectores', 'Sacramentos'];
   const COLORES = { trigo: 'Trigo', barro: 'Barro', cafetal: 'Cafetal', cielo: 'Cielo', oro: 'Oro' };
   const LITURGICOS = { '#8E7CC3': 'Morado (Adviento, Cuaresma)', '#C99A2E': 'Blanco y dorado (Navidad, Pascua)', '#B23A2E': 'Rojo (Pentecostés, mártires)', '#5E8C4A': 'Verde (Tiempo Ordinario)', '#D88BA5': 'Rosado (Gaudete, Laetare)' };
   const SERVICIOS = ['Todavía ninguno, quiero formarme', 'Catequista', 'Ministro de la Palabra', 'Ministro extraordinario de la Comunión', 'Animador de liturgia o música', 'Pastoral familiar', 'Pastoral juvenil', 'Acompañante de escucha', 'Docente de Educación Religiosa', 'Religiosa o religioso', 'Diácono', 'Presbítero', 'Otro'];
@@ -357,7 +357,7 @@
       <div class="form">
         ${campo('Nombre', 'nombre', e.nombre)}
         ${selector('Grupo', 'grupo', e.grupo, Object.fromEntries(GRUPOS.map(g => [g, g])))}
-        ${selector('Etapa del camino', 'paso', e.paso, { 1: '1 · Etapa inicial kerigmática', 2: '2 · Etapa básica', 3: '3 · Etapa específica', 4: '4 · Formación superior y permanente' })}
+        ${selector('Etapa del camino', 'paso', e.paso, { 0: 'Preparación para un sacramento (fuera de las etapas)', 1: '1 · Etapa inicial kerigmática', 2: '2 · Etapa básica', 3: '3 · Etapa específica', 4: '4 · Formación superior y permanente' })}
         ${selector('Color del sobre', 'color', e.color, COLORES)}
         ${campo('Frase corta (tarjeta)', 'texto', e.texto, 'area', 'ancho')}
         ${campo('Descripción', 'descripcion', e.descripcion, 'area', 'ancho')}
